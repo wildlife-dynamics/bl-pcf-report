@@ -1158,13 +1158,13 @@ workflow:
       replacement: "#f0f8ff"
       missing_values: "replace"
       value_map:
-        "Caracal": "#fd7f6f"
+        "Caracal": "#bd7ebe"
         "Cheetah": "#7eb0d5"
         "Elephant": "#b2e061"
-        "Hyena": "#bd7ebe"
+        "Hyena": "#fd7f6f"
         "Jackal": "#ffb55a"
-        "Leopard": "#ffee65"
-        "Lion": "#beb9db"
+        "Leopard": "#beb9db"
+        "Lion": "#ffee65"
         "Unknown": "#cfcfc4"
         "Wild dog": "#4cc9b0"
    
