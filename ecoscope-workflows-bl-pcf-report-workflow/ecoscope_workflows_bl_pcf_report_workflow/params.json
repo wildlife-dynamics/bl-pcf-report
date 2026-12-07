@@ -229,6 +229,7 @@
       "type": "object"
     },
     "TimeFrequency": {
+      "description": "A period to group a time series by, from a year down to a minute.",
       "enum": [
         "Year",
         "Quarter",

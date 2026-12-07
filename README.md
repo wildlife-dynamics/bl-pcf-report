@@ -9,11 +9,11 @@ This guide walks you through configuring and running the Big Life PCF Report wor
 The workflow delivers, for each run:
 
 - **Charts** — pie charts by predator, ranch, and attack location; stacked bar charts by claim type and predator; a time-of-day bar chart; multi-line and multi-bar time-series charts; and per-ranch historic (current vs. previous period) comparison charts
-- **Maps** — an overall predation-incident density grid, a boma-attack density grid, and a livestock-species scatter map, all overlaid on the Amboseli land use, ranch boundary, and electric fence layers
+- **Maps** — an overall predation-incident density grid, a boma-attack density grid, and two scatter maps of individual events, one coloured by livestock species and one by predator species, all overlaid on the Amboseli land use, ranch boundary, and electric fence layers
 - **Summary tables** — an overall predation summary, per-ranch summaries, and breakdown tables by claim type, predator species, attack location, and boma type
 - **Data files** — the underlying current- and previous-period event tables, plus a GeoParquet file for every summary/breakdown table
 - A **Word document report** (`overall_report.docx`) — every chart, map, and table assembled into the Big Life PCF report template, downloaded automatically from Dropbox
-- An **interactive dashboard** — 24 widgets covering every chart, map, and table produced by the run (including a single merged, ranch-switchable widget for the historic comparison charts and another for the per-ranch summary tables)
+- An **interactive dashboard** — 23 widgets covering every chart, map, and table produced by the run (including a single merged, ranch-switchable widget for the historic comparison charts and another for the per-ranch summary tables)
 
 The analysis is restricted to three target ranches — **Eselengei**, **Mbirikani**, and **Kimana** — and to events marked as **valid claims** only.
 
@@ -134,10 +134,10 @@ Once submitted, the runner will:
 5. Compute the overall and per-ranch summary tables (incidents, animals killed, compensation value), and the claim-type, predator, attack-location, and boma-type breakdown tables.
 6. Assign a colour to every relevant category (predator, boma type, attack location, claim type, ranch, livestock species) and render all pie, stacked-bar, time-of-day, and multi-line/multi-bar charts.
 7. Build the per-ranch historic comparison chart (current period vs. the previous period's mean and 95% confidence band).
-8. Build the livestock-species scatter map, the overall predation density grid, and the boma-attack density grid — each overlaid on the Amboseli base layers.
+8. Build the livestock-species and predator-species scatter maps, the overall predation density grid, and the boma-attack density grid — each overlaid on the Amboseli base layers.
 9. Convert every chart and map to PNG.
 10. Download the Big Life PCF Word template from Dropbox and populate it with every chart, map, and table.
-11. Assemble the 24-widget dashboard.
+11. Assemble the 23-widget dashboard.
 12. Save all outputs to the directory specified by `ECOSCOPE_WORKFLOWS_RESULTS`.
 
 ---
@@ -189,6 +189,7 @@ All outputs are written to `$ECOSCOPE_WORKFLOWS_RESULTS/`:
 | File | Description |
 |------|-------------|
 | `livestock_predation_event_map` | Scatter map of individual events, coloured by livestock species |
+| `livestock_predation_by_predator_map` | Scatter map of the same events, coloured by predator species |
 | `predation_incident_density_map` | Density grid of all valid predation incidents |
 | `boma_predation_density_map` | Density grid of incidents inside a boma only |
 
