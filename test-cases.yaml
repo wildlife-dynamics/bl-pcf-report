@@ -11,8 +11,6 @@ base:
     er_client_name:
       data_source:
         name: "mep_dev"
-    set_previous_period:
-      offset:
-        preset: "1 year back"
+    trend_period: {}
     time_frequency:
       time_frequency: "Month"

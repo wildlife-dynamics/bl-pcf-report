@@ -13,7 +13,7 @@ requirements:
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: ecoscope-workflows-ext-big-life
-    version: "2.0.1.*"
+    version: "2.2.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -32,8 +32,8 @@ task-instance-defaults:
 
 rjsf-overrides:
   properties:
-    # Previous Period — clarify that the comparison period ends where the current time range begins
-    Previous Period.properties.set_previous_period.properties.offset.description: "Choose how to calculate the comparison period's Start Date. In every mode, the comparison period ends on your selected time range's Start Date (so it never overlaps with the current period) — only the Start Date changes."
+    # Predation Trends — the card's one field
+    Predation Trends.properties.trend_period.properties.historic_start.title: "Use historic data from"
 
     # Select Time Frequency — the underlying task's field description isn't surfaced by codegen, so restate it here, and set Month as the default
     time_frequency.properties.time_frequency.description: "Choose the time interval used to group and aggregate the time-series charts (e.g. by Month, Week, or Day)."
@@ -152,7 +152,7 @@ workflow:
       output_column_name: land_use_color
       colormap:
         Rangeland: "#a39c91"
-        Rangeland and settlement: "#ffa07a"
+        Rangeland and settlement: "#708090"
         Settlement and agriculture: "#2f4f4f"
         Conservancies: "#8fbc8b"
         National parks and reserves: "#4d6600"
@@ -187,7 +187,7 @@ workflow:
             color: "#a39c91"
 
           - label: Rangeland and settlement
-            color: "#ffa07a"
+            color: "#708090"
 
   - name: Filter to ambo ranch boundaries only
     id: filter_ambo_boundaries
@@ -273,28 +273,27 @@ workflow:
       include_display_values: true
       force_point_geometry: true 
   
-  - title: Previous Period
+  - title: Predation Trends
     type: task-group
     description: >-
-      Define the comparison ("previous") period to contrast against your selected time range.
-      Every option below computes a period that ends on the same End Date as your time range, then
-      works backward to determine its Start Date. Choose Custom to enter your own Years / Months /
-      Weeks / Days offset (defaults to 1 month back), Preset for a common lookback (e.g. 1, 3 or 6
-      months, or 1 year back), or Calendar to pick an exact Start Date.
+      The Predation Trends charts always cover the year to date: from 1 January of the year your
+      time range ends in, up to its End Date, whatever period the rest of the report covers. The
+      per-ranch charts compare that year to date with the mean of the same month in every earlier
+      year. Set a start date below only if early data should be left out of that comparison.
     tasks: 
       - name: null
-        id: set_previous_period
-        task: ecoscope_workflows_ext_ste.tasks.filter.flexible_previous_period
+        id: trend_period
+        task: set_trend_period
         partial: 
-          timerange: ${{ workflow.time_range.return }}
+          time_range: ${{ workflow.time_range.return }}
 
-  - name: Retrieve previous period events
-    id: get_previous_events
+  - name: Retrieve trend period events
+    id: get_trend_events
     task: get_events
     partial:
       event_states: null
       client: ${{ workflow.er_client_name.return }}
-      time_range: ${{ workflow.set_previous_period.return }}
+      time_range: ${{ workflow.trend_period.return }}
       event_columns:
         - id
         - time
@@ -326,12 +325,12 @@ workflow:
       output_type: date
       output_column_name: date
 
-  - name: Extract previous date from events data
-    id: extract_pevent_date
+  - name: Extract trend period date from events data
+    id: extract_trend_date
     task: extract_column_as_type
     partial:
       fan_out: true
-      df: ${{ workflow.get_previous_events.return }}
+      df: ${{ workflow.get_trend_events.return }}
       column_name: time
       output_type: date
       output_column_name: date
@@ -345,11 +344,11 @@ workflow:
       map_to_titles: true
       ordered: true
 
-  - name: Process previous events details
-    id: process_previous_details
+  - name: Process trend period events details
+    id: process_trend_details
     task: ecoscope.platform.tasks.io.process_events_details
     partial:
-      df: ${{ workflow.extract_pevent_date.return }}
+      df: ${{ workflow.extract_trend_date.return }}
       client: ${{ workflow.er_client_name.return }}
       map_to_titles: true 
       ordered: true
@@ -363,12 +362,12 @@ workflow:
       skip_if_not_exists: true 
       sort_columns: true 
 
-  - name: Normalize Previous Events Column Names
-    id: normalize_previous_events 
+  - name: Normalize Trend Period Events Column Names
+    id: normalize_trend_events 
     task: normalize_json_column
     partial:
       column: event_details
-      df: ${{ workflow.process_previous_details.return }}
+      df: ${{ workflow.process_trend_details.return }}
       skip_if_not_exists: true 
       sort_columns: true 
 
@@ -380,11 +379,11 @@ workflow:
       prefix: event_details__
       duplicate_strategy: keep_original 
 
-  - name: Drop column prefix from previous events 
-    id: drop_previouse_prefix 
+  - name: Drop column prefix from trend period events 
+    id: drop_trend_prefix 
     task: ecoscope.platform.tasks.transformation.drop_column_prefix
     partial: 
-      df: ${{ workflow.normalize_previous_events.return }}
+      df: ${{ workflow.normalize_trend_events.return }}
       prefix: event_details__
       duplicate_strategy: keep_original 
 
@@ -396,11 +395,11 @@ workflow:
       prefix: hwc_lvstprd__
       duplicate_strategy: keep_original 
 
-  - name: Drop hwc from previous events 
-    id: drop_previous_hwc 
+  - name: Drop hwc from trend period events 
+    id: drop_trend_hwc 
     task: ecoscope.platform.tasks.transformation.drop_column_prefix
     partial: 
-      df: ${{ workflow.drop_previouse_prefix.return }}
+      df: ${{ workflow.drop_trend_prefix.return }}
       prefix: hwc_lvstprd__
       duplicate_strategy: keep_original 
 
@@ -451,12 +450,12 @@ workflow:
       rename_columns: {}
       raise_if_not_found: false
 
-  - name: Rename and Filter Previous Event Columns
-    id: map_previous_columns 
+  - name: Rename and Filter Trend Period Event Columns
+    id: map_trend_columns 
     task: map_columns
     partial: 
       duplicate_strategy: suffix
-      df: ${{ workflow.drop_previous_hwc.return }}
+      df: ${{ workflow.drop_trend_hwc.return }}
       drop_columns: [
         "event_category",
         "event_type",
@@ -510,11 +509,11 @@ workflow:
         "Kimana"
         ]
   
-  - name: Filter Previous Events to Target Ranches
-    id: retain_previous_ranches
+  - name: Filter Trend Period Events to Target Ranches
+    id: retain_trend_ranches
     task: filter_row_values 
     partial: 
-      df: ${{ workflow.map_previous_columns.return }}
+      df: ${{ workflow.map_trend_columns.return }}
       column: Ranch 
       values: [
         "Eselengei",
@@ -530,11 +529,11 @@ workflow:
       column: "Validity of claim"
       values: ["Valid"]
 
-  - name: Filter Previous Events to Valid Claims Only
-    id: filter_previous_valid_claims
+  - name: Filter Trend Period Events to Valid Claims Only
+    id: filter_trend_valid_claims
     task: filter_row_values
     partial: 
-      df: ${{ workflow.retain_previous_ranches.return }}
+      df: ${{ workflow.retain_trend_ranches.return }}
       column: "Validity of claim"
       values: ["Valid"]
 
@@ -549,10 +548,10 @@ workflow:
       fill_remaining: 0 
    
   - name: Combine columns to bypass errors 
-    id: previous_adult_kills
+    id: trend_adult_kills
     task: create_combined_column 
     partial: 
-      df: ${{ workflow.filter_previous_valid_claims.return }}
+      df: ${{ workflow.filter_trend_valid_claims.return }}
       primary_column: "Adults killed"
       fallback_column: "hwc_lvstpd_number_adults killed"
       output_column: "total_adult_livestock_killed"
@@ -569,10 +568,10 @@ workflow:
       fill_remaining: 0 
    
   - name: Combine columns to bypass errors 
-    id: previous_young_kills
+    id: trend_young_kills
     task: create_combined_column 
     partial: 
-      df: ${{ workflow.previous_adult_kills.return }}
+      df: ${{ workflow.trend_adult_kills.return }}
       primary_column: "Young (<1yr) killed"
       fallback_column: "hwc_lvstprd_<1yr"
       output_column: "total_young_livestock_killed"
@@ -589,11 +588,11 @@ workflow:
         "total_young_livestock_killed"
       ]
 
-  - name: Convert previous event columns to numeric 
-    id: previous_events_numeric 
+  - name: Convert trend period event columns to numeric 
+    id: trend_events_numeric 
     task: convert_column_values_to_numeric 
     partial: 
-      df: ${{ workflow.previous_young_kills.return }}
+      df: ${{ workflow.trend_young_kills.return }}
       columns: [
         "Compensation value to owner",
         "total_adult_livestock_killed",
@@ -612,11 +611,11 @@ workflow:
         ]
       value: 0
       
-  - name: Replace Missing Values in Previous Events with N/A
-    id: replace_previous_missing
+  - name: Replace Missing Values in Trend Period Events with N/A
+    id: replace_trend_missing
     task: fill_na
     partial: 
-      df: ${{ workflow.previous_events_numeric.return }}
+      df: ${{ workflow.trend_events_numeric.return }}
       columns: [
         "Compensation value to owner",
         "total_adult_livestock_killed",
@@ -624,7 +623,7 @@ workflow:
         ]
       value: 0
 
-  - name: Replace Missing Values in Previous Events with Unknown 
+  - name: Replace Missing Values in Trend Period Events with Unknown 
     id: replace_current_unknown
     task: fill_na
     partial: 
@@ -638,11 +637,11 @@ workflow:
         ]
       value: "Unknown"
 
-  - name: Replace Missing Values in Previous Events with Unknown 
-    id: replace_previous_unknown
+  - name: Replace Missing Values in Trend Period Events with Unknown 
+    id: replace_trend_unknown
     task: fill_na
     partial: 
-      df: ${{ workflow.replace_previous_missing.return }}
+      df: ${{ workflow.replace_trend_missing.return }}
       columns: [
         "Animal responsible",
         "Boma type",
@@ -663,11 +662,11 @@ workflow:
       output_column: "total_animals_killed"
       operation: "add"
 
-  - name: Compute total livestock killed in previous events
-    id: compute_previous_killed_total
+  - name: Compute total livestock killed in trend period events
+    id: compute_trend_killed_total
     task: ecoscope.platform.tasks.analysis.apply_arithmetic_operation_over_rows
     partial:
-      df: ${{ workflow.replace_previous_unknown.return }}
+      df: ${{ workflow.replace_trend_unknown.return }}
       columns:
         - "total_adult_livestock_killed"
         - "total_young_livestock_killed"
@@ -685,14 +684,54 @@ workflow:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: "csv"
 
-  - name: Persist previous events as csv
-    id: previous_events_df
+  # Year to date and historic events, both cut from the trend period events
+  - name: Year to date time range
+    id: ytd_time_range
+    task: year_to_date_time_range
+    partial:
+      time_range: ${{ workflow.trend_period.return }}
+
+  - name: Historic time range
+    id: historic_time_range
+    task: before_year_to_date_time_range
+    partial:
+      time_range: ${{ workflow.trend_period.return }}
+
+  - name: Filter trend period events to the year to date
+    id: ytd_events
+    task: filter_by_time_range
+    partial:
+      df: ${{ workflow.compute_trend_killed_total.return }}
+      time_range: ${{ workflow.ytd_time_range.return }}
+      time_column: "time"
+
+  - name: Filter trend period events to the earlier years
+    id: historic_events
+    task: filter_by_time_range
+    partial:
+      df: ${{ workflow.compute_trend_killed_total.return }}
+      time_range: ${{ workflow.historic_time_range.return }}
+      time_column: "time"
+
+  - name: Persist year to date events as csv
+    id: ytd_events_df
     task: persist_df 
     partial: 
       columns: null
       sanitize: false
-      df: ${{ workflow.compute_previous_killed_total.return }}
-      filename: "previous_events"
+      df: ${{ workflow.ytd_events.return }}
+      filename: "year_to_date_events"
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: "csv"
+
+  - name: Persist historic events as csv
+    id: historic_events_df
+    task: persist_df 
+    partial: 
+      columns: null
+      sanitize: false
+      df: ${{ workflow.historic_events.return }}
+      filename: "historic_events"
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: "csv"
 
@@ -771,12 +810,21 @@ workflow:
       df: ${{ workflow.compute_current_killed_total.return }}
       groupers: ${{ workflow.groupers.return }}
 
-  - name: Split Previous Predation Events by Ranch
-    id: split_previous_by_ranch
+  - name: Split Year to Date Predation Events by Ranch
+    id: split_ytd_by_ranch
     task: split_groups
     partial:
-      df: ${{ workflow.compute_previous_killed_total.return }}
+      df: ${{ workflow.ytd_events.return }}
       groupers: ${{ workflow.groupers.return }}
+
+  - name: Extract Ranch Name from Year to Date Data
+    id: get_ytd_ranch_name
+    task: column_first_unique_value
+    partial:
+      column_name: Ranch
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.split_ytd_by_ranch.return }}
 
   - name: Predation Incidents Summary by Ranch
     id: predation_ranch_incidents
@@ -1253,6 +1301,61 @@ workflow:
         
         ]
 
+  # Colours for the year to date trend charts (the same palettes as the report period)
+  - name: Assign livestock location colors to year to date events
+    id: ytd_location_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_events.return }}
+      column_name: "Where were the livestock when the attack happened"
+      output_column_name: "livestock_attack_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Inside Boma": "#fd7f6f"
+        "More than 200m from Boma": "#7eb0d5"
+        "Within 200m of Boma": "#b2e061"
+
+  - name: Assign claim type colors to year to date events
+    id: ytd_claim_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_location_colors.return }}
+      column_name: "Type of claim"
+      output_column_name: "type_of_claim_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Bad Boma": "#beb9db"
+        "No Penalty": "#b2e061"
+        "Lost in the Bush": "#7eb0d5"
+
+  - name: Assign ranch colors to year to date events
+    id: ytd_ranch_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_claim_colors.return }}
+      column_name: "Ranch"
+      output_column_name: "ranch_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Eselengei": "#fd7f6f"
+        "Kimana": "#7eb0d5"
+        "Mbirikani": "#b2e061"
+
+  - name: Add rgba columns from hex to year to date events
+    id: ytd_rgba_columns
+    task: add_rgba_columns_from_hex
+    partial:
+      missing_hex: "#808080"
+      df: ${{ workflow.ytd_ranch_colors.return }}
+      columns: [
+        "livestock_attack_colors",
+        "type_of_claim_colors",
+        "ranch_colors",
+        ]
+
   # Draw charts 
   - name: Draw total livestock killed pie chart 
     id: total_livestock_pie_chart
@@ -1595,14 +1698,14 @@ workflow:
     id: time_frequency
     task: select_time_frequency 
 
-  # Time series charts 
+  # Time series charts: always the year to date, whatever the report period
   - name: Draw multi-line chart of total animals killed by ranch 
     id: ranch_killed_multiline_chart
     task: draw_time_series_line_chart
     partial: 
       output_type: "html"
       widget_id: null 
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Ranch"
@@ -1645,7 +1748,7 @@ workflow:
     partial: 
       output_type: "html"
       widget_id: null 
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Where were the livestock when the attack happened"
@@ -1688,7 +1791,7 @@ workflow:
     partial: 
       output_type: "html"
       widget_id: null
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "id"
       group_column: "Type of claim"
@@ -1730,7 +1833,7 @@ workflow:
     task: draw_faceted_bar_time_series_chart
     partial: 
       output_type: "html"
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Animal responsible"
@@ -1783,18 +1886,20 @@ workflow:
         wait_for_timeout: 10
         max_concurrent_pages: 1
 
-  - name: Group current ranch level groupers and previous ranch level groupers 
-    id: group_ranch_level_groupers 
-    task: groupbykey
-    partial: 
-      iterables:
-        - ${{ workflow.split_by_ranch.return }} # current dataframe
-        - ${{ workflow.split_previous_by_ranch.return }} # previous dataframe
-      
+  # Per ranch: this year to date against the same months of every earlier year.
+  # Runs with no earlier data too, showing this year only.
   - name: Generate historical stats table 
     id: hist_curr_prev_table 
     task: generate_grouped_historical_stats_table
+    skipif:
+      conditions:
+        - any_dependency_skipped
     partial: 
+      previous_df: ${{ workflow.historic_events.return }}
+      historic_match_column: "Ranch"
+      current_time_range: ${{ workflow.ytd_time_range.return }}
+      historic_time_range: ${{ workflow.historic_time_range.return }}
+      include_historic_years: false
       time_column: time 
       target_column: total_animals_killed 
       group_column: "Animal responsible"
@@ -1803,10 +1908,8 @@ workflow:
       agg_function: "sum"
       band_level: 0.95 
     mapvalues: 
-      argnames: 
-        - current_df 
-        - previous_df 
-      argvalues: ${{ workflow.group_ranch_level_groupers.return }}
+      argnames: current_df
+      argvalues: ${{ workflow.split_ytd_by_ranch.return }}
       
   - name: Draw historic time series chart
     id: draw_ranch_level_historic_chart
@@ -1853,7 +1956,7 @@ workflow:
     task: groupbykey
     partial:
       iterables:
-        - ${{ workflow.get_ranch_name.return }}
+        - ${{ workflow.get_ytd_ranch_name.return }}
         - ${{ workflow.draw_ranch_level_historic_chart.return }}
 
   - name: Persist historic time series chart
