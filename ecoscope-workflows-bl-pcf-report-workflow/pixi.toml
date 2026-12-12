@@ -17,27 +17,19 @@ platforms = [
 ]
 
 [dependencies.ecoscope-platform]
-version = ">=2.25.1,<3.0.0"
+version = "==2.43.2"
 channel = "https://repo.prefix.dev/ecoscope-workflows/"
 
 [dependencies.ecoscope-workflows-ext-custom]
-version = "==0.1.4"
+version = "0.3.0.*"
 channel = "https://repo.prefix.dev/ecoscope-workflows-custom/"
 
 [dependencies.ecoscope-workflows-ext-ste]
-version = "==0.0.24"
-channel = "https://repo.prefix.dev/ecoscope-workflows-custom/"
-
-[dependencies.ecoscope-workflows-ext-mnc]
-version = "1.0.0.*"
-channel = "https://repo.prefix.dev/ecoscope-workflows-custom/"
-
-[dependencies.ecoscope-workflows-ext-wwf-virunga]
-version = "==1.0.1"
+version = "0.0.38.*"
 channel = "https://repo.prefix.dev/ecoscope-workflows-custom/"
 
 [dependencies.ecoscope-workflows-ext-big-life]
-version = "==1.4.1"
+version = "2.2.0.*"
 channel = "https://repo.prefix.dev/ecoscope-workflows-custom/"
 
 [dependencies.pydeck]

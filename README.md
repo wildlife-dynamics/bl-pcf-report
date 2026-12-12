@@ -8,12 +8,12 @@ This guide walks you through configuring and running the Big Life PCF Report wor
 
 The workflow delivers, for each run:
 
-- **Charts** — pie charts by predator, ranch, and attack location; stacked bar charts by claim type and predator; a time-of-day bar chart; multi-line and multi-bar time-series charts; and per-ranch historic (current vs. previous period) comparison charts
-- **Maps** — an overall predation-incident density grid, a boma-attack density grid, and a livestock-species scatter map, all overlaid on the Amboseli land use, ranch boundary, and electric fence layers
+- **Charts** — pie charts by predator, ranch, and attack location; stacked bar charts by claim type and predator; a time-of-day bar chart; multi-line and multi-bar time-series charts for the year to date; and per-ranch charts comparing the year to date with the historic mean
+- **Maps** — an overall predation-incident density grid, a boma-attack density grid, and two scatter maps of individual events, one coloured by livestock species and one by predator species, all overlaid on the Amboseli land use, ranch boundary, and electric fence layers
 - **Summary tables** — an overall predation summary, per-ranch summaries, and breakdown tables by claim type, predator species, attack location, and boma type
-- **Data files** — the underlying current- and previous-period event tables, plus a GeoParquet file for every summary/breakdown table
+- **Data files** — the underlying report-period, year-to-date and historic event tables, plus a GeoParquet file for every summary/breakdown table
 - A **Word document report** (`overall_report.docx`) — every chart, map, and table assembled into the Big Life PCF report template, downloaded automatically from Dropbox
-- An **interactive dashboard** — 24 widgets covering every chart, map, and table produced by the run (including a single merged, ranch-switchable widget for the historic comparison charts and another for the per-ranch summary tables)
+- An **interactive dashboard** — 23 widgets covering every chart, map, and table produced by the run (including a single merged, ranch-switchable widget for the historic comparison charts and another for the per-ranch summary tables)
 
 The analysis is restricted to three target ranches — **Eselengei**, **Mbirikani**, and **Kimana** — and to events marked as **valid claims** only.
 
@@ -94,17 +94,17 @@ Select the EarthRanger data source configured in Step 2 from the **Data Source**
 
 ---
 
-### Step 6 — Previous Period
+### Step 6 — Predation Trends
 
-Define the comparison ("previous") period used by the per-ranch historic charts. Every option computes a period that ends on your selected time range's **Start Date** (so it never overlaps with the current period) — only the comparison period's own start date changes:
+The Predation Trends charts always cover the **year to date**: from 1 January of the year your time range ends in, up to its **End Date**, whatever period the rest of the report covers. A report for October alone still shows January to October in these charts.
 
-| Mode | Behaviour |
-|------|-----------|
-| **Custom** | Enter your own Years / Months / Weeks / Days offset (defaults to 1 month back) |
-| **Preset** | Choose a common lookback — e.g. 1, 3, or 6 months, or 1 year back |
-| **Calendar** | Pick an exact Start Date for the comparison period |
+The per-ranch charts compare that year to date with the mean of the same month in every earlier year, with a 95% confidence band around the mean.
 
-If no previous-period events are found, the workflow continues gracefully — downstream charts and tables for that branch are simply skipped rather than the run failing.
+| Field | Description | Default |
+|-------|-------------|---------|
+| **Use historic data from** | Optional. The first date of earlier data to compare this year against. Set it only if early data should be left out. It must be before 1 January of the year the report ends in. | Empty (all earlier data) |
+
+A month with no kills counts as 0. With one earlier year the "mean" is that year's value and the band is a rough range; a true mean and band need two or more earlier years. If there is no earlier data, the per-ranch charts show the year to date on its own.
 
 ---
 
@@ -128,16 +128,16 @@ Once all sections are filled, click **Submit**.
 Once submitted, the runner will:
 
 1. Download the Amboseli land-use, ranch boundary, and electric fence layers from Dropbox and reproject them to EPSG:4326.
-2. Fetch `hwc_lvstprd` events from EarthRanger for the selected time range, and separately for the previous-period window.
+2. Fetch `hwc_lvstprd` events from EarthRanger for the selected time range, and separately for the trend period (the earlier years plus the year to date).
 3. Normalise event details for both periods (field titles, JSON flattening, column renaming), then filter to the three target ranches and to valid claims only.
-4. Combine the digital adult/young livestock-kill counts (with fallbacks) into a single total per event, for both periods.
+4. Combine the digital adult/young livestock-kill counts (with fallbacks) into a single total per event, for both periods, then cut the trend period into the year to date and the earlier years.
 5. Compute the overall and per-ranch summary tables (incidents, animals killed, compensation value), and the claim-type, predator, attack-location, and boma-type breakdown tables.
-6. Assign a colour to every relevant category (predator, boma type, attack location, claim type, ranch, livestock species) and render all pie, stacked-bar, time-of-day, and multi-line/multi-bar charts.
-7. Build the per-ranch historic comparison chart (current period vs. the previous period's mean and 95% confidence band).
-8. Build the livestock-species scatter map, the overall predation density grid, and the boma-attack density grid — each overlaid on the Amboseli base layers.
+6. Assign a colour to every relevant category (predator, boma type, attack location, claim type, ranch, livestock species) and render all pie, stacked-bar, time-of-day, and multi-line/multi-bar charts. The multi-line and multi-bar trend charts use the year to date.
+7. Build the per-ranch historic comparison chart (the year to date vs. the mean of the same months in earlier years, with a 95% confidence band).
+8. Build the livestock-species and predator-species scatter maps, the overall predation density grid, and the boma-attack density grid — each overlaid on the Amboseli base layers.
 9. Convert every chart and map to PNG.
 10. Download the Big Life PCF Word template from Dropbox and populate it with every chart, map, and table.
-11. Assemble the 24-widget dashboard.
+11. Assemble the 23-widget dashboard.
 12. Save all outputs to the directory specified by `ECOSCOPE_WORKFLOWS_RESULTS`.
 
 ---
@@ -151,7 +151,8 @@ All outputs are written to `$ECOSCOPE_WORKFLOWS_RESULTS/`:
 | File | Description |
 |------|-------------|
 | `current_events.csv` | Cleaned, filtered current-period events, one row per valid claim |
-| `previous_events.csv` | Cleaned, filtered previous-period events, one row per valid claim |
+| `year_to_date_events.csv` | Cleaned, filtered events from 1 January to the end of the report, one row per valid claim |
+| `historic_events.csv` | Cleaned, filtered events from earlier years, one row per valid claim (not written when there is no earlier data) |
 
 ### Summary tables (GeoParquet, plus an equivalent `.html` for each dashboard table widget)
 
@@ -189,6 +190,7 @@ All outputs are written to `$ECOSCOPE_WORKFLOWS_RESULTS/`:
 | File | Description |
 |------|-------------|
 | `livestock_predation_event_map` | Scatter map of individual events, coloured by livestock species |
+| `livestock_predation_by_predator_map` | Scatter map of the same events, coloured by predator species |
 | `predation_incident_density_map` | Density grid of all valid predation incidents |
 | `boma_predation_density_map` | Density grid of incidents inside a boma only |
 
