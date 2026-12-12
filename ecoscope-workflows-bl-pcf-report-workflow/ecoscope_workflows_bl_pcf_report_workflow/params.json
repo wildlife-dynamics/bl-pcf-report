@@ -64,28 +64,18 @@
       "type": "object",
       "title": "Connect to EarthRanger"
     },
-    "set_previous_period": {
+    "trend_period": {
       "additionalProperties": false,
       "properties": {
-        "offset": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/PresetPreviousPeriod"
-            },
-            {
-              "$ref": "#/$defs/CustomPreviousPeriod"
-            },
-            {
-              "$ref": "#/$defs/CalendarPreviousPeriod"
-            }
-          ],
-          "description": "How to compute the start of the comparison period.",
-          "title": "Offset"
+        "historic_start": {
+          "default": null,
+          "description": "The first date of earlier data to compare this year against. Leave empty to use all earlier data.",
+          "format": "date",
+          "title": "Historic Start",
+          "type": "string"
         }
       },
-      "required": [
-        "offset"
-      ],
+      "required": [],
       "type": "object",
       "title": ""
     },
@@ -146,82 +136,8 @@
       "title": "EarthRangerConnection",
       "type": "object"
     },
-    "CalendarPreviousPeriod": {
-      "properties": {
-        "since": {
-          "description": "Select the start date for the comparison period.",
-          "format": "date-time",
-          "title": "Since",
-          "type": "string"
-        }
-      },
-      "required": [
-        "since"
-      ],
-      "title": "Calendar",
-      "type": "object"
-    },
-    "CustomPreviousPeriod": {
-      "properties": {
-        "years": {
-          "default": 0,
-          "title": "Years",
-          "type": "integer"
-        },
-        "months": {
-          "default": 0,
-          "title": "Months",
-          "type": "integer"
-        },
-        "weeks": {
-          "default": 0,
-          "title": "Weeks",
-          "type": "integer"
-        },
-        "days": {
-          "default": 0,
-          "title": "Days",
-          "type": "integer"
-        },
-        "hours": {
-          "default": 0,
-          "title": "Hours",
-          "type": "integer"
-        },
-        "minutes": {
-          "default": 0,
-          "title": "Minutes",
-          "type": "integer"
-        },
-        "seconds": {
-          "default": 0,
-          "title": "Seconds",
-          "type": "integer"
-        }
-      },
-      "title": "Custom",
-      "type": "object"
-    },
-    "PresetPreviousPeriod": {
-      "properties": {
-        "preset": {
-          "default": "1 month back",
-          "description": "Choose a predefined time offset.",
-          "enum": [
-            "Same as current period",
-            "1 month back",
-            "3 months back",
-            "6 months back",
-            "1 year back"
-          ],
-          "title": "Preset",
-          "type": "string"
-        }
-      },
-      "title": "Preset",
-      "type": "object"
-    },
     "TimeFrequency": {
+      "description": "A period to group a time series by, from a year down to a minute.",
       "enum": [
         "Year",
         "Quarter",
@@ -253,7 +169,7 @@
       "workflow_details",
       "time_range",
       "er_client_name",
-      "set_previous_period",
+      "trend_period",
       "time_frequency"
     ]
   },

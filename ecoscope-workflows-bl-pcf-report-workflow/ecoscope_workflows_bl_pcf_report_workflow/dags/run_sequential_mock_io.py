@@ -39,8 +39,8 @@ get_events = create_func_magicmock(  # 🧪
     anchor="ecoscope.platform.tasks.io",  # 🧪
     func_name="get_events",  # 🧪
 )  # 🧪
-from ecoscope_workflows_ext_ste.tasks.filter import (
-    flexible_previous_period as flexible_previous_period,
+from ecoscope_workflows_ext_big_life.tasks.transformation import (
+    set_trend_period as set_trend_period,
 )
 
 get_events = create_func_magicmock(  # 🧪
@@ -99,7 +99,12 @@ from ecoscope.platform.tasks.transformation import (
 from ecoscope.platform.tasks.transformation import (
     drop_column_prefix as drop_column_prefix,
 )
+from ecoscope.platform.tasks.transformation import fill_na as fill_na
 from ecoscope.platform.tasks.transformation import map_columns as map_columns
+from ecoscope.platform.tasks.transformation import map_values as map_values
+from ecoscope.platform.tasks.transformation import (
+    merge_two_dataframes as merge_two_dataframes,
+)
 from ecoscope.platform.tasks.transformation import (
     normalize_json_column as normalize_json_column,
 )
@@ -112,13 +117,13 @@ from ecoscope_workflows_ext_big_life.tasks.results import (
 )
 from ecoscope_workflows_ext_big_life.tasks.results import draw_map as draw_map_1
 from ecoscope_workflows_ext_big_life.tasks.transformation import (
-    add_rgba_columns_from_hex as add_rgba_columns_from_hex,
+    before_year_to_date_time_range as before_year_to_date_time_range,
 )
 from ecoscope_workflows_ext_big_life.tasks.transformation import (
     create_combined_column as create_combined_column,
 )
 from ecoscope_workflows_ext_big_life.tasks.transformation import (
-    crosstab_summary as crosstab_summary,
+    filter_by_time_range as filter_by_time_range,
 )
 from ecoscope_workflows_ext_big_life.tasks.transformation import (
     format_numbers_with_commas as format_numbers_with_commas,
@@ -132,18 +137,40 @@ from ecoscope_workflows_ext_big_life.tasks.transformation import (
 from ecoscope_workflows_ext_big_life.tasks.transformation import (
     to_percent as to_percent,
 )
+from ecoscope_workflows_ext_big_life.tasks.transformation import (
+    year_to_date_time_range as year_to_date_time_range,
+)
+from ecoscope_workflows_ext_custom.tasks.config import (
+    select_time_frequency as select_time_frequency,
+)
 from ecoscope_workflows_ext_custom.tasks.io import html_to_png as html_to_png
+from ecoscope_workflows_ext_custom.tasks.results import (
+    draw_bar_chart_by_mode as draw_bar_chart_by_mode,
+)
+from ecoscope_workflows_ext_custom.tasks.results import (
+    draw_donut_chart as draw_donut_chart,
+)
+from ecoscope_workflows_ext_custom.tasks.results import (
+    draw_faceted_bar_time_series_chart as draw_faceted_bar_time_series_chart,
+)
+from ecoscope_workflows_ext_custom.tasks.results import (
+    draw_time_series_line_chart as draw_time_series_line_chart,
+)
+from ecoscope_workflows_ext_custom.tasks.spatial_ops import envelope_gdf as envelope_gdf
 from ecoscope_workflows_ext_custom.tasks.transformation import (
-    filter_row_values as filter_row_values,
+    add_rgba_columns_from_hex as add_rgba_columns_from_hex,
 )
 from ecoscope_workflows_ext_custom.tasks.transformation import (
-    merge_two_dataframes as merge_two_dataframes,
+    aggregate_by as aggregate_by,
 )
-from ecoscope_workflows_ext_mnc.tasks.transformation import (
+from ecoscope_workflows_ext_custom.tasks.transformation import (
     convert_columns_to_int as convert_columns_to_int,
 )
-from ecoscope_workflows_ext_mnc.tasks.transformation import (
-    fill_missing_values as fill_missing_values,
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    crosstab_summary as crosstab_summary,
+)
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    filter_row_values as filter_row_values,
 )
 from ecoscope_workflows_ext_ste.tasks.filter import filter_rows as filter_rows
 from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
@@ -152,32 +179,8 @@ from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
 from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
     compute_view_state_from_gdf as compute_view_state_from_gdf,
 )
-from ecoscope_workflows_ext_ste.tasks.spatial_operations import (
-    envelope_gdf as envelope_gdf,
-)
 from ecoscope_workflows_ext_ste.tasks.transformation import (
     column_first_unique_value as column_first_unique_value,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.plot import (
-    draw_bar_chart as draw_bar_chart_1,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.plot import (
-    draw_faceted_bar_time_series_chart as draw_faceted_bar_time_series_chart,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.plot import (
-    draw_grouped_line_time_series_chart as draw_grouped_line_time_series_chart,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.plot import (
-    draw_pie_chart as draw_pie_chart_1,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.plot import (
-    select_time_frequency as select_time_frequency,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.transformation import (
-    aggregate_by as aggregate_by,
-)
-from ecoscope_workflows_ext_wwf_virunga.tasks.transformation import (
-    map_column_value as map_column_value,
 )
 
 
@@ -489,12 +492,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            no_data_value=None,
+            no_data_color=None,
             df=reproject_ambo_layers,
             input_column_name="land_use",
             output_column_name="land_use_color",
             colormap={
                 "Rangeland": "#a39c91",
-                "Rangeland and settlement": "#ffa07a",
+                "Rangeland and settlement": "#708090",
                 "Settlement and agriculture": "#2f4f4f",
                 "Conservancies": "#8fbc8b",
                 "National parks and reserves": "#4d6600",
@@ -536,7 +541,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                     {"label": "National park and reserves", "color": "#4d6600"},
                     {"label": "Settlement and agriculture", "color": "#2f4f4f"},
                     {"label": "Rangeland", "color": "#a39c91"},
-                    {"label": "Rangeland and settlement", "color": "#ffa07a"},
+                    {"label": "Rangeland and settlement", "color": "#708090"},
                 ],
             },
             **(params.get("create_land_layer") or {}),
@@ -558,6 +563,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            values=None,
             df=reproject_ambo_boundaries,
             column_name="land_use",
             op="equal",
@@ -582,6 +588,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            values=None,
             df=reproject_ambo_boundaries,
             column_name="land_use",
             op="equal",
@@ -699,10 +706,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    set_previous_period = (
-        task(flexible_previous_period)
+    trend_period = (
+        task(set_trend_period)
         .validate()
-        .set_task_instance_id("set_previous_period")
+        .set_task_instance_id("trend_period")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -712,14 +719,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(timerange=time_range, **(params.get("set_previous_period") or {}))
+        .partial(time_range=time_range, **(params.get("trend_period") or {}))
         .call()
     )
 
-    get_previous_events = (
+    get_trend_events = (
         task(get_events)
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
-        .set_task_instance_id("get_previous_events")
+        .set_task_instance_id("get_trend_events")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -732,7 +739,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             event_states=None,
             client=er_client_name,
-            time_range=set_previous_period,
+            time_range=trend_period,
             event_columns=[
                 "id",
                 "time",
@@ -752,7 +759,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             include_null_geometry=False,
             include_display_values=True,
             force_point_geometry=True,
-            **(params.get("get_previous_events") or {}),
+            **(params.get("get_trend_events") or {}),
         )
         .call()
     )
@@ -781,10 +788,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    extract_pevent_date = (
+    extract_trend_date = (
         task(extract_column_as_type)
         .validate()
-        .set_task_instance_id("extract_pevent_date")
+        .set_task_instance_id("extract_trend_date")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -796,11 +803,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             fan_out=True,
-            df=get_previous_events,
+            df=get_trend_events,
             column_name="time",
             output_type="date",
             output_column_name="date",
-            **(params.get("extract_pevent_date") or {}),
+            **(params.get("extract_trend_date") or {}),
         )
         .call()
     )
@@ -828,10 +835,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    process_previous_details = (
+    process_trend_details = (
         task(process_events_details)
         # 🧪 validation omitted for mocked IO task (returns pre-loaded example data)
-        .set_task_instance_id("process_previous_details")
+        .set_task_instance_id("process_trend_details")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -842,11 +849,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=extract_pevent_date,
+            df=extract_trend_date,
             client=er_client_name,
             map_to_titles=True,
             ordered=True,
-            **(params.get("process_previous_details") or {}),
+            **(params.get("process_trend_details") or {}),
         )
         .call()
     )
@@ -874,10 +881,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    normalize_previous_events = (
+    normalize_trend_events = (
         task(normalize_json_column)
         .validate()
-        .set_task_instance_id("normalize_previous_events")
+        .set_task_instance_id("normalize_trend_events")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -889,10 +896,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             column="event_details",
-            df=process_previous_details,
+            df=process_trend_details,
             skip_if_not_exists=True,
             sort_columns=True,
-            **(params.get("normalize_previous_events") or {}),
+            **(params.get("normalize_trend_events") or {}),
         )
         .call()
     )
@@ -919,10 +926,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    drop_previouse_prefix = (
+    drop_trend_prefix = (
         task(drop_column_prefix)
         .validate()
-        .set_task_instance_id("drop_previouse_prefix")
+        .set_task_instance_id("drop_trend_prefix")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -933,10 +940,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=normalize_previous_events,
+            df=normalize_trend_events,
             prefix="event_details__",
             duplicate_strategy="keep_original",
-            **(params.get("drop_previouse_prefix") or {}),
+            **(params.get("drop_trend_prefix") or {}),
         )
         .call()
     )
@@ -963,10 +970,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    drop_previous_hwc = (
+    drop_trend_hwc = (
         task(drop_column_prefix)
         .validate()
-        .set_task_instance_id("drop_previous_hwc")
+        .set_task_instance_id("drop_trend_hwc")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -977,10 +984,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=drop_previouse_prefix,
+            df=drop_trend_prefix,
             prefix="hwc_lvstprd__",
             duplicate_strategy="keep_original",
-            **(params.get("drop_previous_hwc") or {}),
+            **(params.get("drop_trend_hwc") or {}),
         )
         .call()
     )
@@ -1044,10 +1051,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    map_previous_columns = (
+    map_trend_columns = (
         task(map_columns)
         .validate()
-        .set_task_instance_id("map_previous_columns")
+        .set_task_instance_id("map_trend_columns")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1059,7 +1066,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             duplicate_strategy="suffix",
-            df=drop_previous_hwc,
+            df=drop_trend_hwc,
             drop_columns=[
                 "event_category",
                 "event_type",
@@ -1098,7 +1105,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             retain_columns=[],
             rename_columns={},
             raise_if_not_found=False,
-            **(params.get("map_previous_columns") or {}),
+            **(params.get("map_trend_columns") or {}),
         )
         .call()
     )
@@ -1125,10 +1132,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    retain_previous_ranches = (
+    retain_trend_ranches = (
         task(filter_row_values)
         .validate()
-        .set_task_instance_id("retain_previous_ranches")
+        .set_task_instance_id("retain_trend_ranches")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1139,10 +1146,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=map_previous_columns,
+            df=map_trend_columns,
             column="Ranch",
             values=["Eselengei", "Mbirikani", "Kimana"],
-            **(params.get("retain_previous_ranches") or {}),
+            **(params.get("retain_trend_ranches") or {}),
         )
         .call()
     )
@@ -1169,10 +1176,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    filter_previous_valid_claims = (
+    filter_trend_valid_claims = (
         task(filter_row_values)
         .validate()
-        .set_task_instance_id("filter_previous_valid_claims")
+        .set_task_instance_id("filter_trend_valid_claims")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1183,10 +1190,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=retain_previous_ranches,
+            df=retain_trend_ranches,
             column="Validity of claim",
             values=["Valid"],
-            **(params.get("filter_previous_valid_claims") or {}),
+            **(params.get("filter_trend_valid_claims") or {}),
         )
         .call()
     )
@@ -1215,10 +1222,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    previous_adult_kills = (
+    trend_adult_kills = (
         task(create_combined_column)
         .validate()
-        .set_task_instance_id("previous_adult_kills")
+        .set_task_instance_id("trend_adult_kills")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1229,12 +1236,12 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=filter_previous_valid_claims,
+            df=filter_trend_valid_claims,
             primary_column="Adults killed",
             fallback_column="hwc_lvstpd_number_adults killed",
             output_column="total_adult_livestock_killed",
             fill_remaining=0,
-            **(params.get("previous_adult_kills") or {}),
+            **(params.get("trend_adult_kills") or {}),
         )
         .call()
     )
@@ -1263,10 +1270,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    previous_young_kills = (
+    trend_young_kills = (
         task(create_combined_column)
         .validate()
-        .set_task_instance_id("previous_young_kills")
+        .set_task_instance_id("trend_young_kills")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1277,12 +1284,12 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=previous_adult_kills,
+            df=trend_adult_kills,
             primary_column="Young (<1yr) killed",
             fallback_column="hwc_lvstprd_<1yr",
             output_column="total_young_livestock_killed",
             fill_remaining=0,
-            **(params.get("previous_young_kills") or {}),
+            **(params.get("trend_young_kills") or {}),
         )
         .call()
     )
@@ -1312,10 +1319,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    previous_events_numeric = (
+    trend_events_numeric = (
         task(convert_column_values_to_numeric)
         .validate()
-        .set_task_instance_id("previous_events_numeric")
+        .set_task_instance_id("trend_events_numeric")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1326,19 +1333,19 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=previous_young_kills,
+            df=trend_young_kills,
             columns=[
                 "Compensation value to owner",
                 "total_adult_livestock_killed",
                 "total_young_livestock_killed",
             ],
-            **(params.get("previous_events_numeric") or {}),
+            **(params.get("trend_events_numeric") or {}),
         )
         .call()
     )
 
     replace_current_missing = (
-        task(fill_missing_values)
+        task(fill_na)
         .validate()
         .set_task_instance_id("replace_current_missing")
         .handle_errors()
@@ -1352,7 +1359,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=current_events_numeric,
-            subset=[
+            columns=[
                 "Compensation value to owner",
                 "total_adult_livestock_killed",
                 "total_young_livestock_killed",
@@ -1363,10 +1370,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    replace_previous_missing = (
-        task(fill_missing_values)
+    replace_trend_missing = (
+        task(fill_na)
         .validate()
-        .set_task_instance_id("replace_previous_missing")
+        .set_task_instance_id("replace_trend_missing")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1377,20 +1384,20 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=previous_events_numeric,
-            subset=[
+            df=trend_events_numeric,
+            columns=[
                 "Compensation value to owner",
                 "total_adult_livestock_killed",
                 "total_young_livestock_killed",
             ],
             value=0,
-            **(params.get("replace_previous_missing") or {}),
+            **(params.get("replace_trend_missing") or {}),
         )
         .call()
     )
 
     replace_current_unknown = (
-        task(fill_missing_values)
+        task(fill_na)
         .validate()
         .set_task_instance_id("replace_current_unknown")
         .handle_errors()
@@ -1404,7 +1411,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=replace_current_missing,
-            subset=[
+            columns=[
                 "Animal responsible",
                 "Boma type",
                 "Livestock species",
@@ -1417,10 +1424,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    replace_previous_unknown = (
-        task(fill_missing_values)
+    replace_trend_unknown = (
+        task(fill_na)
         .validate()
-        .set_task_instance_id("replace_previous_unknown")
+        .set_task_instance_id("replace_trend_unknown")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1431,8 +1438,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=replace_previous_missing,
-            subset=[
+            df=replace_trend_missing,
+            columns=[
                 "Animal responsible",
                 "Boma type",
                 "Livestock species",
@@ -1440,7 +1447,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 "Where were the livestock when the attack happened",
             ],
             value="Unknown",
-            **(params.get("replace_previous_unknown") or {}),
+            **(params.get("replace_trend_unknown") or {}),
         )
         .call()
     )
@@ -1460,8 +1467,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=replace_current_unknown,
-            column_a="total_adult_livestock_killed",
-            column_b="total_young_livestock_killed",
+            columns=["total_adult_livestock_killed", "total_young_livestock_killed"],
             output_column="total_animals_killed",
             operation="add",
             **(params.get("compute_current_killed_total") or {}),
@@ -1469,10 +1475,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    compute_previous_killed_total = (
+    compute_trend_killed_total = (
         task(apply_arithmetic_operation_over_rows)
         .validate()
-        .set_task_instance_id("compute_previous_killed_total")
+        .set_task_instance_id("compute_trend_killed_total")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1483,12 +1489,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=replace_previous_unknown,
-            column_a="total_adult_livestock_killed",
-            column_b="total_young_livestock_killed",
+            df=replace_trend_unknown,
+            columns=["total_adult_livestock_killed", "total_young_livestock_killed"],
             output_column="total_animals_killed",
             operation="add",
-            **(params.get("compute_previous_killed_total") or {}),
+            **(params.get("compute_trend_killed_total") or {}),
         )
         .call()
     )
@@ -1507,6 +1512,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=compute_current_killed_total,
             filename="current_events",
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
@@ -1516,10 +1523,44 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    previous_events_df = (
-        task(persist_df)
+    ytd_time_range = (
+        task(year_to_date_time_range)
         .validate()
-        .set_task_instance_id("previous_events_df")
+        .set_task_instance_id("ytd_time_range")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(time_range=trend_period, **(params.get("ytd_time_range") or {}))
+        .call()
+    )
+
+    historic_time_range = (
+        task(before_year_to_date_time_range)
+        .validate()
+        .set_task_instance_id("historic_time_range")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(time_range=trend_period, **(params.get("historic_time_range") or {}))
+        .call()
+    )
+
+    ytd_events = (
+        task(filter_by_time_range)
+        .validate()
+        .set_task_instance_id("ytd_events")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1530,11 +1571,82 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=compute_previous_killed_total,
-            filename="previous_events",
+            df=compute_trend_killed_total,
+            time_range=ytd_time_range,
+            time_column="time",
+            **(params.get("ytd_events") or {}),
+        )
+        .call()
+    )
+
+    historic_events = (
+        task(filter_by_time_range)
+        .validate()
+        .set_task_instance_id("historic_events")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=compute_trend_killed_total,
+            time_range=historic_time_range,
+            time_column="time",
+            **(params.get("historic_events") or {}),
+        )
+        .call()
+    )
+
+    ytd_events_df = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("ytd_events_df")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            columns=None,
+            sanitize=False,
+            df=ytd_events,
+            filename="year_to_date_events",
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetype="csv",
-            **(params.get("previous_events_df") or {}),
+            **(params.get("ytd_events_df") or {}),
+        )
+        .call()
+    )
+
+    historic_events_df = (
+        task(persist_df)
+        .validate()
+        .set_task_instance_id("historic_events_df")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            columns=None,
+            sanitize=False,
+            df=historic_events,
+            filename="historic_events",
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            filetype="csv",
+            **(params.get("historic_events_df") or {}),
         )
         .call()
     )
@@ -1665,6 +1777,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=overall_summary_table,
             filename="overall_predation_summary",
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
@@ -1695,10 +1809,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    split_previous_by_ranch = (
+    split_ytd_by_ranch = (
         task(split_groups)
         .validate()
-        .set_task_instance_id("split_previous_by_ranch")
+        .set_task_instance_id("split_ytd_by_ranch")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -1709,11 +1823,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=compute_previous_killed_total,
-            groupers=groupers,
-            **(params.get("split_previous_by_ranch") or {}),
+            df=ytd_events, groupers=groupers, **(params.get("split_ytd_by_ranch") or {})
         )
         .call()
+    )
+
+    get_ytd_ranch_name = (
+        task(column_first_unique_value)
+        .validate()
+        .set_task_instance_id("get_ytd_ranch_name")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(column_name="Ranch", **(params.get("get_ytd_ranch_name") or {}))
+        .mapvalues(argnames=["df"], argvalues=split_ytd_by_ranch)
     )
 
     predation_ranch_incidents = (
@@ -1898,6 +2027,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filetype="parquet",
             **(params.get("persist_ranch_table") or {}),
@@ -1995,6 +2126,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=format_claim_type_killed,
             filename="livestock_killed_by_claim_type",
             filetype="parquet",
@@ -2094,6 +2227,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=format_predator_killed,
             filename="livestock_killed_by_predator_species",
             filetype="parquet",
@@ -2191,6 +2326,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=format_location_attack,
             filename="livestock_attacks_by_location",
             filetype="parquet",
@@ -2345,6 +2482,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=merge_predation_pct,
             root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
             filename="predation_incidents_by_predator_and_location",
@@ -2466,6 +2605,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            columns=None,
+            sanitize=False,
             df=format_boma_summary,
             filename="predation_incidents_by_boma_type",
             filetype="parquet",
@@ -2476,7 +2617,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     animal_responsible_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("animal_responsible_colors")
         .handle_errors()
@@ -2490,18 +2631,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=compute_current_killed_total,
-            col="Animal responsible",
-            new_col="animal_responsible_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={
-                "Caracal": "#fd7f6f",
+            column_name="Animal responsible",
+            output_column_name="animal_responsible_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
+                "Caracal": "#bd7ebe",
                 "Cheetah": "#7eb0d5",
                 "Elephant": "#b2e061",
-                "Hyena": "#bd7ebe",
+                "Hyena": "#fd7f6f",
                 "Jackal": "#ffb55a",
-                "Leopard": "#ffee65",
-                "Lion": "#beb9db",
+                "Leopard": "#beb9db",
+                "Lion": "#ffee65",
                 "Unknown": "#cfcfc4",
                 "Wild dog": "#4cc9b0",
             },
@@ -2511,7 +2652,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     boma_type_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("boma_type_colors")
         .handle_errors()
@@ -2525,18 +2666,18 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=animal_responsible_colors,
-            col="Boma type",
-            new_col="boma_type_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={"Permanent": "#fd7f6f", "Temporary": "#7eb0d5"},
+            column_name="Boma type",
+            output_column_name="boma_type_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={"Permanent": "#fd7f6f", "Temporary": "#7eb0d5"},
             **(params.get("boma_type_colors") or {}),
         )
         .call()
     )
 
     livestock_location_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("livestock_location_colors")
         .handle_errors()
@@ -2550,11 +2691,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=boma_type_colors,
-            col="Where were the livestock when the attack happened",
-            new_col="livestock_attack_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={
+            column_name="Where were the livestock when the attack happened",
+            output_column_name="livestock_attack_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
                 "Inside Boma": "#fd7f6f",
                 "More than 200m from Boma": "#7eb0d5",
                 "Within 200m of Boma": "#b2e061",
@@ -2565,7 +2706,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     claim_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("claim_colors")
         .handle_errors()
@@ -2579,11 +2720,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=livestock_location_colors,
-            col="Type of claim",
-            new_col="type_of_claim_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={
+            column_name="Type of claim",
+            output_column_name="type_of_claim_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
                 "Bad Boma": "#beb9db",
                 "No Penalty": "#b2e061",
                 "Lost in the Bush": "#7eb0d5",
@@ -2594,7 +2735,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     ranch_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("ranch_colors")
         .handle_errors()
@@ -2608,11 +2749,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=claim_colors,
-            col="Ranch",
-            new_col="ranch_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={
+            column_name="Ranch",
+            output_column_name="ranch_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
                 "Eselengei": "#fd7f6f",
                 "Kimana": "#7eb0d5",
                 "Mbirikani": "#b2e061",
@@ -2623,7 +2764,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     livestock_species_colors = (
-        task(map_column_value)
+        task(map_values)
         .validate()
         .set_task_instance_id("livestock_species_colors")
         .handle_errors()
@@ -2637,11 +2778,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=ranch_colors,
-            col="Livestock species",
-            new_col="livestock_species_colors",
-            default="#f0f8ff",
-            keep_unmapped=False,
-            mapping={"Shoat": "#0000ff", "Cow": "#8b0000", "Donkey": "#ffff00"},
+            column_name="Livestock species",
+            output_column_name="livestock_species_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={"Shoat": "#0000ff", "Cow": "#8b0000", "Donkey": "#ffff00"},
             **(params.get("livestock_species_colors") or {}),
         )
         .call()
@@ -2661,6 +2802,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            missing_hex="#808080",
             df=livestock_species_colors,
             columns=[
                 "animal_responsible_colors",
@@ -2675,8 +2817,117 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    ytd_location_colors = (
+        task(map_values)
+        .validate()
+        .set_task_instance_id("ytd_location_colors")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=ytd_events,
+            column_name="Where were the livestock when the attack happened",
+            output_column_name="livestock_attack_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
+                "Inside Boma": "#fd7f6f",
+                "More than 200m from Boma": "#7eb0d5",
+                "Within 200m of Boma": "#b2e061",
+            },
+            **(params.get("ytd_location_colors") or {}),
+        )
+        .call()
+    )
+
+    ytd_claim_colors = (
+        task(map_values)
+        .validate()
+        .set_task_instance_id("ytd_claim_colors")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=ytd_location_colors,
+            column_name="Type of claim",
+            output_column_name="type_of_claim_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
+                "Bad Boma": "#beb9db",
+                "No Penalty": "#b2e061",
+                "Lost in the Bush": "#7eb0d5",
+            },
+            **(params.get("ytd_claim_colors") or {}),
+        )
+        .call()
+    )
+
+    ytd_ranch_colors = (
+        task(map_values)
+        .validate()
+        .set_task_instance_id("ytd_ranch_colors")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=ytd_claim_colors,
+            column_name="Ranch",
+            output_column_name="ranch_colors",
+            replacement="#f0f8ff",
+            missing_values="replace",
+            value_map={
+                "Eselengei": "#fd7f6f",
+                "Kimana": "#7eb0d5",
+                "Mbirikani": "#b2e061",
+            },
+            **(params.get("ytd_ranch_colors") or {}),
+        )
+        .call()
+    )
+
+    ytd_rgba_columns = (
+        task(add_rgba_columns_from_hex)
+        .validate()
+        .set_task_instance_id("ytd_rgba_columns")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            missing_hex="#808080",
+            df=ytd_ranch_colors,
+            columns=["livestock_attack_colors", "type_of_claim_colors", "ranch_colors"],
+            **(params.get("ytd_rgba_columns") or {}),
+        )
+        .call()
+    )
+
     total_livestock_pie_chart = (
-        task(draw_pie_chart_1)
+        task(draw_donut_chart)
         .validate()
         .set_task_instance_id("total_livestock_pie_chart")
         .handle_errors()
@@ -2689,7 +2940,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            donut_style=None,
+            output_type="html",
             widget_id=None,
             dataframe=add_rgba_columns,
             value_column="total_animals_killed",
@@ -2697,6 +2948,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             color_column="animal_responsible_colors_rgba",
             plot_style={"textinfo": "percent+label+value"},
             layout_style={"font_size": 10, "font_style": "normal", "showlegend": True},
+            donut_style=None,
             **(params.get("total_livestock_pie_chart") or {}),
         )
         .call()
@@ -2726,7 +2978,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     compensation_pred_pie_chart = (
-        task(draw_pie_chart_1)
+        task(draw_donut_chart)
         .validate()
         .set_task_instance_id("compensation_pred_pie_chart")
         .handle_errors()
@@ -2739,7 +2991,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            donut_style=None,
+            output_type="html",
             widget_id=None,
             dataframe=add_rgba_columns,
             value_column="Compensation value to owner",
@@ -2747,6 +2999,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             color_column="animal_responsible_colors_rgba",
             plot_style={"textinfo": "percent+label+value"},
             layout_style={"font_size": 10, "font_style": "normal", "showlegend": True},
+            donut_style=None,
             **(params.get("compensation_pred_pie_chart") or {}),
         )
         .call()
@@ -2776,7 +3029,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     compensation_ranch_pie_chart = (
-        task(draw_pie_chart_1)
+        task(draw_donut_chart)
         .validate()
         .set_task_instance_id("compensation_ranch_pie_chart")
         .handle_errors()
@@ -2789,7 +3042,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            donut_style=None,
+            output_type="html",
             widget_id=None,
             dataframe=add_rgba_columns,
             value_column="Compensation value to owner",
@@ -2797,6 +3050,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             color_column="ranch_colors_rgba",
             plot_style={"textinfo": "percent+label+value"},
             layout_style={"font_size": 10, "font_style": "normal", "showlegend": True},
+            donut_style=None,
             **(params.get("compensation_ranch_pie_chart") or {}),
         )
         .call()
@@ -2826,7 +3080,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     killed_claim_stacked_bar = (
-        task(draw_bar_chart_1)
+        task(draw_bar_chart_by_mode)
         .validate()
         .set_task_instance_id("killed_claim_stacked_bar")
         .handle_errors()
@@ -2839,6 +3093,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             dataframe=add_rgba_columns,
             category="Ranch",
             mode="stacked",
@@ -2895,7 +3150,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     claims_ranch_stacked_bar = (
-        task(draw_bar_chart_1)
+        task(draw_bar_chart_by_mode)
         .validate()
         .set_task_instance_id("claims_ranch_stacked_bar")
         .handle_errors()
@@ -2908,6 +3163,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             dataframe=add_rgba_columns,
             category="Ranch",
             mode="stacked",
@@ -2964,7 +3220,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     killed_predator_stacked_bar = (
-        task(draw_bar_chart_1)
+        task(draw_bar_chart_by_mode)
         .validate()
         .set_task_instance_id("killed_predator_stacked_bar")
         .handle_errors()
@@ -2977,6 +3233,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             dataframe=add_rgba_columns,
             category="Ranch",
             mode="percent_stacked",
@@ -3057,7 +3314,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     location_attack_pie_chart = (
-        task(draw_pie_chart_1)
+        task(draw_donut_chart)
         .validate()
         .set_task_instance_id("location_attack_pie_chart")
         .handle_errors()
@@ -3070,7 +3327,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            donut_style=None,
+            output_type="html",
             widget_id=None,
             dataframe=add_rgba_columns,
             value_column="Where were the livestock when the attack happened",
@@ -3078,6 +3335,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             color_column="livestock_attack_colors_rgba",
             plot_style={"textinfo": "percent+label+value"},
             layout_style={"font_size": 10, "font_style": "normal", "showlegend": True},
+            donut_style=None,
             **(params.get("location_attack_pie_chart") or {}),
         )
         .call()
@@ -3107,7 +3365,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     boma_type_pie_chart = (
-        task(draw_pie_chart_1)
+        task(draw_donut_chart)
         .validate()
         .set_task_instance_id("boma_type_pie_chart")
         .handle_errors()
@@ -3120,7 +3378,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            donut_style=None,
+            output_type="html",
             widget_id=None,
             dataframe=filter_boma_events,
             value_column="Boma type",
@@ -3128,6 +3386,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             color_column="boma_type_colors_rgba",
             plot_style={"textinfo": "percent+label+value"},
             layout_style={"font_size": 10, "font_style": "normal", "showlegend": True},
+            donut_style=None,
             **(params.get("boma_type_pie_chart") or {}),
         )
         .call()
@@ -3157,7 +3416,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     time_of_attack_bar_chart = (
-        task(draw_bar_chart_1)
+        task(draw_bar_chart_by_mode)
         .validate()
         .set_task_instance_id("time_of_attack_bar_chart")
         .handle_errors()
@@ -3170,6 +3429,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             dataframe=add_rgba_columns,
             category="Time of attack",
             mode="grouped",
@@ -3260,7 +3520,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     ranch_killed_multiline_chart = (
-        task(draw_grouped_line_time_series_chart)
+        task(draw_time_series_line_chart)
         .validate()
         .set_task_instance_id("ranch_killed_multiline_chart")
         .handle_errors()
@@ -3273,8 +3533,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             widget_id=None,
-            dataframe=add_rgba_columns,
+            dataframe=ytd_rgba_columns,
             x_axis="time",
             y_axis="total_animals_killed",
             group_column="Ranch",
@@ -3329,7 +3590,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     location_killed_multiline_chart = (
-        task(draw_grouped_line_time_series_chart)
+        task(draw_time_series_line_chart)
         .validate()
         .set_task_instance_id("location_killed_multiline_chart")
         .handle_errors()
@@ -3342,8 +3603,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             widget_id=None,
-            dataframe=add_rgba_columns,
+            dataframe=ytd_rgba_columns,
             x_axis="time",
             y_axis="total_animals_killed",
             group_column="Where were the livestock when the attack happened",
@@ -3402,7 +3664,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     claim_type_multiline_chart = (
-        task(draw_grouped_line_time_series_chart)
+        task(draw_time_series_line_chart)
         .validate()
         .set_task_instance_id("claim_type_multiline_chart")
         .handle_errors()
@@ -3415,8 +3677,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            output_type="html",
             widget_id=None,
-            dataframe=add_rgba_columns,
+            dataframe=ytd_rgba_columns,
             x_axis="time",
             y_axis="id",
             group_column="Type of claim",
@@ -3484,7 +3747,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            dataframe=add_rgba_columns,
+            output_type="html",
+            dataframe=ytd_rgba_columns,
             x_axis="time",
             y_axis="total_animals_killed",
             group_column="Animal responsible",
@@ -3569,26 +3833,6 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    group_ranch_level_groupers = (
-        task(groupbykey)
-        .validate()
-        .set_task_instance_id("group_ranch_level_groupers")
-        .handle_errors()
-        .with_tracing()
-        .skipif(
-            conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
-            ],
-            unpack_depth=1,
-        )
-        .partial(
-            iterables=[split_by_ranch, split_previous_by_ranch],
-            **(params.get("group_ranch_level_groupers") or {}),
-        )
-        .call()
-    )
-
     hist_curr_prev_table = (
         task(generate_grouped_historical_stats_table)
         .validate()
@@ -3597,12 +3841,16 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
                 any_dependency_skipped,
             ],
             unpack_depth=1,
         )
         .partial(
+            previous_df=historic_events,
+            historic_match_column="Ranch",
+            current_time_range=ytd_time_range,
+            historic_time_range=historic_time_range,
+            include_historic_years=False,
             time_column="time",
             target_column="total_animals_killed",
             group_column="Animal responsible",
@@ -3612,9 +3860,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             band_level=0.95,
             **(params.get("hist_curr_prev_table") or {}),
         )
-        .mapvalues(
-            argnames=["current_df", "previous_df"], argvalues=group_ranch_level_groupers
-        )
+        .mapvalues(argnames=["current_df"], argvalues=split_ytd_by_ranch)
     )
 
     draw_ranch_level_historic_chart = (
@@ -3681,7 +3927,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            iterables=[get_ranch_name, draw_ranch_level_historic_chart],
+            iterables=[get_ytd_ranch_name, draw_ranch_level_historic_chart],
             **(params.get("combine_ranch_name_chart") or {}),
         )
         .call()
@@ -3914,6 +4160,138 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    generate_predator_layer = (
+        task(create_scatterplot_layer)
+        .validate()
+        .set_task_instance_id("generate_predator_layer")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            tooltip_columns=None,
+            data_url=None,
+            layer_style={
+                "get_fill_color": "animal_responsible_colors_rgba",
+                "get_line_color": "animal_responsible_colors_rgba",
+                "get_radius": 4,
+                "opacity": 0.75,
+                "stroked": True,
+            },
+            legend={
+                "title": "Predator species",
+                "label_column": "Animal responsible",
+                "color_column": "animal_responsible_colors_rgba",
+                "sort": "ascending",
+                "label_suffix": None,
+            },
+            geodataframe=add_rgba_columns,
+            **(params.get("generate_predator_layer") or {}),
+        )
+        .call()
+    )
+
+    combine_ambo_predator_layers = (
+        task(combine_deckgl_map_layers)
+        .validate()
+        .set_task_instance_id("combine_ambo_predator_layers")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            static_layers=[create_land_layer, create_bound_layer, create_fence_layer],
+            grouped_layers=[generate_predator_layer],
+            **(params.get("combine_ambo_predator_layers") or {}),
+        )
+        .call()
+    )
+
+    draw_predator_map = (
+        task(draw_map_1)
+        .validate()
+        .set_task_instance_id("draw_predator_map")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            tile_layers=configure_base_maps,
+            static=False,
+            title=None,
+            max_zoom=10,
+            legend_style={"placement": "bottom-right"},
+            geo_layers=combine_ambo_predator_layers,
+            view_state=gdf_image_extent,
+            **(params.get("draw_predator_map") or {}),
+        )
+        .call()
+    )
+
+    persist_predator_map = (
+        task(persist_text)
+        .validate()
+        .set_task_instance_id("persist_predator_map")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            root_path=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            text=draw_predator_map,
+            filename="livestock_predation_by_predator_map.html",
+            **(params.get("persist_predator_map") or {}),
+        )
+        .call()
+    )
+
+    convert_predator_map_png = (
+        task(html_to_png)
+        .validate()
+        .set_task_instance_id("convert_predator_map_png")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            output_dir=os.environ["ECOSCOPE_WORKFLOWS_RESULTS"],
+            html_path=persist_predator_map,
+            config={
+                "full_page": False,
+                "device_scale_factor": 2.0,
+                "wait_for_timeout": 40000,
+                "max_concurrent_pages": 1,
+            },
+            **(params.get("convert_predator_map_png") or {}),
+        )
+        .call()
+    )
+
     overall_meshgrid = (
         task(create_meshgrid)
         .validate()
@@ -4021,6 +4399,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            no_data_label=None,
             input_column_name="density",
             output_column_name="density_bins",
             df=sort_density_grid,
@@ -4045,6 +4424,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            no_data_value=None,
+            no_data_color=None,
             df=density_bins,
             input_column_name="density_bins",
             output_column_name="density_bins_colors",
@@ -4302,6 +4683,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            no_data_label=None,
             input_column_name="density",
             output_column_name="density_bins",
             df=sort_boma_density_grid,
@@ -4326,6 +4708,8 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
+            no_data_value=None,
+            no_data_color=None,
             df=density_boma_bins,
             input_column_name="density_bins",
             output_column_name="density_bins_colors",
@@ -4795,6 +5179,26 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             title="Livestock Predation Events Map",
             data=persist_livestock_map,
             **(params.get("widget_livestock_map") or {}),
+        )
+        .call()
+    )
+
+    widget_predator_map = (
+        task(create_map_widget_single_view)
+        .validate()
+        .set_task_instance_id("widget_predator_map")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            title="Livestock Predation Events by Predator",
+            data=persist_predator_map,
+            **(params.get("widget_predator_map") or {}),
         )
         .call()
     )
@@ -5398,6 +5802,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 convert_pred_killed_multibar_png,
                 convert_ranch_historic_chart_png,
                 convert_livestock_map_png,
+                convert_predator_map_png,
                 convert_density_map_png,
                 convert_density_boma_map_png,
                 convert_chart_html_png,
@@ -5457,6 +5862,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
                 widget_loc_killed_multiline,
                 widget_claim_type_multiline,
                 widget_livestock_map,
+                widget_predator_map,
                 widget_density_map,
                 widget_boma_density_map,
                 widget_overall_summary_table,

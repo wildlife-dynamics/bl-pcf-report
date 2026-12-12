@@ -64,33 +64,23 @@
       "type": "object",
       "title": "Connect to EarthRanger"
     },
-    "Previous Period": {
+    "Predation Trends": {
       "type": "object",
-      "description": "Define the comparison (\"previous\") period to contrast against your selected time range. Every option below computes a period that ends on the same End Date as your time range, then works backward to determine its Start Date. Choose Custom to enter your own Years / Months / Weeks / Days offset (defaults to 1 month back), Preset for a common lookback (e.g. 1, 3 or 6 months, or 1 year back), or Calendar to pick an exact Start Date.",
+      "description": "The Predation Trends charts always cover the year to date: from 1 January of the year your time range ends in, up to its End Date, whatever period the rest of the report covers. The per-ranch charts compare that year to date with the mean of the same month in every earlier year. Set a start date below only if early data should be left out of that comparison.",
       "ecoscope:task_group": true,
       "properties": {
-        "set_previous_period": {
+        "trend_period": {
           "additionalProperties": false,
           "properties": {
-            "offset": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/PresetPreviousPeriod"
-                },
-                {
-                  "$ref": "#/$defs/CustomPreviousPeriod"
-                },
-                {
-                  "$ref": "#/$defs/CalendarPreviousPeriod"
-                }
-              ],
-              "description": "Choose how to calculate the comparison period's Start Date. In every mode, the comparison period ends on your selected time range's Start Date (so it never overlaps with the current period) \u2014 only the Start Date changes.",
-              "title": "Offset"
+            "historic_start": {
+              "default": null,
+              "description": "The first date of earlier data to compare this year against. Leave empty to use all earlier data.",
+              "format": "date",
+              "title": "Use historic data from",
+              "type": "string"
             }
           },
-          "required": [
-            "offset"
-          ],
+          "required": [],
           "type": "object",
           "title": ""
         }
@@ -154,82 +144,8 @@
       "title": "EarthRangerConnection",
       "type": "object"
     },
-    "CalendarPreviousPeriod": {
-      "properties": {
-        "since": {
-          "description": "Select the start date for the comparison period.",
-          "format": "date-time",
-          "title": "Since",
-          "type": "string"
-        }
-      },
-      "required": [
-        "since"
-      ],
-      "title": "Calendar",
-      "type": "object"
-    },
-    "CustomPreviousPeriod": {
-      "properties": {
-        "years": {
-          "default": 0,
-          "title": "Years",
-          "type": "integer"
-        },
-        "months": {
-          "default": 0,
-          "title": "Months",
-          "type": "integer"
-        },
-        "weeks": {
-          "default": 0,
-          "title": "Weeks",
-          "type": "integer"
-        },
-        "days": {
-          "default": 0,
-          "title": "Days",
-          "type": "integer"
-        },
-        "hours": {
-          "default": 0,
-          "title": "Hours",
-          "type": "integer"
-        },
-        "minutes": {
-          "default": 0,
-          "title": "Minutes",
-          "type": "integer"
-        },
-        "seconds": {
-          "default": 0,
-          "title": "Seconds",
-          "type": "integer"
-        }
-      },
-      "title": "Custom",
-      "type": "object"
-    },
-    "PresetPreviousPeriod": {
-      "properties": {
-        "preset": {
-          "default": "1 month back",
-          "description": "Choose a predefined time offset.",
-          "enum": [
-            "Same as current period",
-            "1 month back",
-            "3 months back",
-            "6 months back",
-            "1 year back"
-          ],
-          "title": "Preset",
-          "type": "string"
-        }
-      },
-      "title": "Preset",
-      "type": "object"
-    },
     "TimeFrequency": {
+      "description": "A period to group a time series by, from a year down to a minute.",
       "enum": [
         "Year",
         "Quarter",
@@ -261,7 +177,7 @@
       "workflow_details",
       "time_range",
       "er_client_name",
-      "Previous Period",
+      "Predation Trends",
       "time_frequency"
     ]
   },

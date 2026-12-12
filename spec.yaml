@@ -28,17 +28,17 @@ metadata:
     - name: Predation Maps
       type: map
       description: >-
-        A livestock-species event map, and overall and boma-attack incident density
-        maps on a 2 km grid, over Amboseli land-use zones, ranch boundaries and the
-        electric fence.
+        Livestock-species and predator-species event maps, and overall and boma-attack
+        incident density maps on a 2 km grid, over Amboseli land-use zones, ranch
+        boundaries and the electric fence.
       indicators:
         - name: Livestock predation
     - name: Predation Charts
       type: plot
       description: >-
         Livestock killed and compensation value by predator, ranch, claim type, attack
-        location, boma type and time of day, and over time compared with a previous
-        period.
+        location, boma type and time of day, and over the year to date compared with
+        earlier years.
       indicators:
         - name: Livestock predation
         - name: Compensation
@@ -53,8 +53,8 @@ metadata:
     - name: PCF Data
       type: file
       description: >-
-        Cleaned current- and previous-period events (CSV), and the overall, per-ranch
-        and breakdown summary tables (Parquet).
+        Cleaned report-period, year-to-date and historic events (CSV), and the overall,
+        per-ranch and breakdown summary tables (Parquet).
       indicators:
         - name: Livestock predation
   license: BSD-3-Clause
@@ -65,27 +65,19 @@ metadata:
   thumbnail: resources/thumbnail.png
 requirements:
   - name: ecoscope-platform
-    version: ">=2.25.1,<3.0.0"
+    version: ==2.43.2
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.1.4"
+    version: "0.3.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: ecoscope-workflows-ext-ste
-    version: "0.0.24"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-  - name: ecoscope-workflows-ext-mnc
-    version: "1.0.0.*"
-    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-  - name: ecoscope-workflows-ext-wwf-virunga
-    version: "1.0.1"
+    version: "0.0.38.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: ecoscope-workflows-ext-big-life
-    version: "1.4.1"
+    version: "2.2.0.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -104,8 +96,8 @@ task-instance-defaults:
 
 rjsf-overrides:
   properties:
-    # Previous Period — clarify that the comparison period ends where the current time range begins
-    Previous Period.properties.set_previous_period.properties.offset.description: "Choose how to calculate the comparison period's Start Date. In every mode, the comparison period ends on your selected time range's Start Date (so it never overlaps with the current period) — only the Start Date changes."
+    # Predation Trends — the card's one field
+    Predation Trends.properties.trend_period.properties.historic_start.title: "Use historic data from"
 
     # Select Time Frequency — the underlying task's field description isn't surfaced by codegen, so restate it here, and set Month as the default
     time_frequency.properties.time_frequency.description: "Choose the time interval used to group and aggregate the time-series charts (e.g. by Month, Week, or Day)."
@@ -219,12 +211,14 @@ workflow:
     id: apply_ambo_color
     task: apply_color_map
     partial:
+      no_data_value: null
+      no_data_color: null
       df: ${{ workflow.reproject_ambo_layers.return }}
       input_column_name: land_use
       output_column_name: land_use_color
       colormap:
         Rangeland: "#a39c91"
-        Rangeland and settlement: "#ffa07a"
+        Rangeland and settlement: "#708090"
         Settlement and agriculture: "#2f4f4f"
         Conservancies: "#8fbc8b"
         National parks and reserves: "#4d6600"
@@ -259,12 +253,13 @@ workflow:
             color: "#a39c91"
 
           - label: Rangeland and settlement
-            color: "#ffa07a"
+            color: "#708090"
 
   - name: Filter to ambo ranch boundaries only
     id: filter_ambo_boundaries
     task: filter_df
     partial:
+      values: null
       df: ${{ workflow.reproject_ambo_boundaries.return }}
       column_name: land_use
       op: equal
@@ -275,6 +270,7 @@ workflow:
     id: filter_ambo_fence
     task: filter_df
     partial:
+      values: null
       df: ${{ workflow.reproject_ambo_boundaries.return }}
       column_name: land_use
       op: equal
@@ -343,28 +339,27 @@ workflow:
       include_display_values: true
       force_point_geometry: true 
   
-  - title: Previous Period
+  - title: Predation Trends
     type: task-group
     description: >-
-      Define the comparison ("previous") period to contrast against your selected time range.
-      Every option below computes a period that ends on the same End Date as your time range, then
-      works backward to determine its Start Date. Choose Custom to enter your own Years / Months /
-      Weeks / Days offset (defaults to 1 month back), Preset for a common lookback (e.g. 1, 3 or 6
-      months, or 1 year back), or Calendar to pick an exact Start Date.
+      The Predation Trends charts always cover the year to date: from 1 January of the year your
+      time range ends in, up to its End Date, whatever period the rest of the report covers. The
+      per-ranch charts compare that year to date with the mean of the same month in every earlier
+      year. Set a start date below only if early data should be left out of that comparison.
     tasks: 
       - name: null
-        id: set_previous_period
-        task: ecoscope_workflows_ext_ste.tasks.filter.flexible_previous_period
+        id: trend_period
+        task: set_trend_period
         partial: 
-          timerange: ${{ workflow.time_range.return }}
+          time_range: ${{ workflow.time_range.return }}
 
-  - name: Retrieve previous period events
-    id: get_previous_events
+  - name: Retrieve trend period events
+    id: get_trend_events
     task: get_events
     partial:
       event_states: null
       client: ${{ workflow.er_client_name.return }}
-      time_range: ${{ workflow.set_previous_period.return }}
+      time_range: ${{ workflow.trend_period.return }}
       event_columns:
         - id
         - time
@@ -396,12 +391,12 @@ workflow:
       output_type: date
       output_column_name: date
 
-  - name: Extract previous date from events data
-    id: extract_pevent_date
+  - name: Extract trend period date from events data
+    id: extract_trend_date
     task: extract_column_as_type
     partial:
       fan_out: true
-      df: ${{ workflow.get_previous_events.return }}
+      df: ${{ workflow.get_trend_events.return }}
       column_name: time
       output_type: date
       output_column_name: date
@@ -415,11 +410,11 @@ workflow:
       map_to_titles: true
       ordered: true
 
-  - name: Process previous events details
-    id: process_previous_details
+  - name: Process trend period events details
+    id: process_trend_details
     task: ecoscope.platform.tasks.io.process_events_details
     partial:
-      df: ${{ workflow.extract_pevent_date.return }}
+      df: ${{ workflow.extract_trend_date.return }}
       client: ${{ workflow.er_client_name.return }}
       map_to_titles: true 
       ordered: true
@@ -433,12 +428,12 @@ workflow:
       skip_if_not_exists: true 
       sort_columns: true 
 
-  - name: Normalize Previous Events Column Names
-    id: normalize_previous_events 
+  - name: Normalize Trend Period Events Column Names
+    id: normalize_trend_events 
     task: normalize_json_column
     partial:
       column: event_details
-      df: ${{ workflow.process_previous_details.return }}
+      df: ${{ workflow.process_trend_details.return }}
       skip_if_not_exists: true 
       sort_columns: true 
 
@@ -450,11 +445,11 @@ workflow:
       prefix: event_details__
       duplicate_strategy: keep_original 
 
-  - name: Drop column prefix from previous events 
-    id: drop_previouse_prefix 
+  - name: Drop column prefix from trend period events 
+    id: drop_trend_prefix 
     task: ecoscope.platform.tasks.transformation.drop_column_prefix
     partial: 
-      df: ${{ workflow.normalize_previous_events.return }}
+      df: ${{ workflow.normalize_trend_events.return }}
       prefix: event_details__
       duplicate_strategy: keep_original 
 
@@ -466,11 +461,11 @@ workflow:
       prefix: hwc_lvstprd__
       duplicate_strategy: keep_original 
 
-  - name: Drop hwc from previous events 
-    id: drop_previous_hwc 
+  - name: Drop hwc from trend period events 
+    id: drop_trend_hwc 
     task: ecoscope.platform.tasks.transformation.drop_column_prefix
     partial: 
-      df: ${{ workflow.drop_previouse_prefix.return }}
+      df: ${{ workflow.drop_trend_prefix.return }}
       prefix: hwc_lvstprd__
       duplicate_strategy: keep_original 
 
@@ -521,12 +516,12 @@ workflow:
       rename_columns: {}
       raise_if_not_found: false
 
-  - name: Rename and Filter Previous Event Columns
-    id: map_previous_columns 
+  - name: Rename and Filter Trend Period Event Columns
+    id: map_trend_columns 
     task: map_columns
     partial: 
       duplicate_strategy: suffix
-      df: ${{ workflow.drop_previous_hwc.return }}
+      df: ${{ workflow.drop_trend_hwc.return }}
       drop_columns: [
         "event_category",
         "event_type",
@@ -580,11 +575,11 @@ workflow:
         "Kimana"
         ]
   
-  - name: Filter Previous Events to Target Ranches
-    id: retain_previous_ranches
+  - name: Filter Trend Period Events to Target Ranches
+    id: retain_trend_ranches
     task: filter_row_values 
     partial: 
-      df: ${{ workflow.map_previous_columns.return }}
+      df: ${{ workflow.map_trend_columns.return }}
       column: Ranch 
       values: [
         "Eselengei",
@@ -600,11 +595,11 @@ workflow:
       column: "Validity of claim"
       values: ["Valid"]
 
-  - name: Filter Previous Events to Valid Claims Only
-    id: filter_previous_valid_claims
+  - name: Filter Trend Period Events to Valid Claims Only
+    id: filter_trend_valid_claims
     task: filter_row_values
     partial: 
-      df: ${{ workflow.retain_previous_ranches.return }}
+      df: ${{ workflow.retain_trend_ranches.return }}
       column: "Validity of claim"
       values: ["Valid"]
 
@@ -619,10 +614,10 @@ workflow:
       fill_remaining: 0 
    
   - name: Combine columns to bypass errors 
-    id: previous_adult_kills
+    id: trend_adult_kills
     task: create_combined_column 
     partial: 
-      df: ${{ workflow.filter_previous_valid_claims.return }}
+      df: ${{ workflow.filter_trend_valid_claims.return }}
       primary_column: "Adults killed"
       fallback_column: "hwc_lvstpd_number_adults killed"
       output_column: "total_adult_livestock_killed"
@@ -639,10 +634,10 @@ workflow:
       fill_remaining: 0 
    
   - name: Combine columns to bypass errors 
-    id: previous_young_kills
+    id: trend_young_kills
     task: create_combined_column 
     partial: 
-      df: ${{ workflow.previous_adult_kills.return }}
+      df: ${{ workflow.trend_adult_kills.return }}
       primary_column: "Young (<1yr) killed"
       fallback_column: "hwc_lvstprd_<1yr"
       output_column: "total_young_livestock_killed"
@@ -659,11 +654,11 @@ workflow:
         "total_young_livestock_killed"
       ]
 
-  - name: Convert previous event columns to numeric 
-    id: previous_events_numeric 
+  - name: Convert trend period event columns to numeric 
+    id: trend_events_numeric 
     task: convert_column_values_to_numeric 
     partial: 
-      df: ${{ workflow.previous_young_kills.return }}
+      df: ${{ workflow.trend_young_kills.return }}
       columns: [
         "Compensation value to owner",
         "total_adult_livestock_killed",
@@ -672,34 +667,34 @@ workflow:
   
   - name: Replace Missing Values in Current Events with N/A
     id: replace_current_missing
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.fill_missing_values
+    task: fill_na
     partial: 
       df: ${{ workflow.current_events_numeric.return }}
-      subset: [
+      columns: [
         "Compensation value to owner",
         "total_adult_livestock_killed",
         "total_young_livestock_killed"
         ]
       value: 0
       
-  - name: Replace Missing Values in Previous Events with N/A
-    id: replace_previous_missing
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.fill_missing_values
+  - name: Replace Missing Values in Trend Period Events with N/A
+    id: replace_trend_missing
+    task: fill_na
     partial: 
-      df: ${{ workflow.previous_events_numeric.return }}
-      subset: [
+      df: ${{ workflow.trend_events_numeric.return }}
+      columns: [
         "Compensation value to owner",
         "total_adult_livestock_killed",
         "total_young_livestock_killed"
         ]
       value: 0
 
-  - name: Replace Missing Values in Previous Events with Unknown 
+  - name: Replace Missing Values in Trend Period Events with Unknown 
     id: replace_current_unknown
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.fill_missing_values
+    task: fill_na
     partial: 
       df: ${{ workflow.replace_current_missing.return }}
-      subset: [
+      columns: [
         "Animal responsible",
         "Boma type",
         "Livestock species",
@@ -708,12 +703,12 @@ workflow:
         ]
       value: "Unknown"
 
-  - name: Replace Missing Values in Previous Events with Unknown 
-    id: replace_previous_unknown
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.fill_missing_values
+  - name: Replace Missing Values in Trend Period Events with Unknown 
+    id: replace_trend_unknown
+    task: fill_na
     partial: 
-      df: ${{ workflow.replace_previous_missing.return }}
-      subset: [
+      df: ${{ workflow.replace_trend_missing.return }}
+      columns: [
         "Animal responsible",
         "Boma type",
         "Livestock species",
@@ -727,18 +722,20 @@ workflow:
     task: ecoscope.platform.tasks.analysis.apply_arithmetic_operation_over_rows
     partial:
       df: ${{ workflow.replace_current_unknown.return }}
-      column_a: "total_adult_livestock_killed"
-      column_b: "total_young_livestock_killed"
+      columns:
+        - "total_adult_livestock_killed"
+        - "total_young_livestock_killed"
       output_column: "total_animals_killed"
       operation: "add"
 
-  - name: Compute total livestock killed in previous events
-    id: compute_previous_killed_total
+  - name: Compute total livestock killed in trend period events
+    id: compute_trend_killed_total
     task: ecoscope.platform.tasks.analysis.apply_arithmetic_operation_over_rows
     partial:
-      df: ${{ workflow.replace_previous_unknown.return }}
-      column_a: "total_adult_livestock_killed"
-      column_b: "total_young_livestock_killed"
+      df: ${{ workflow.replace_trend_unknown.return }}
+      columns:
+        - "total_adult_livestock_killed"
+        - "total_young_livestock_killed"
       output_column: "total_animals_killed"
       operation: "add"
 
@@ -746,17 +743,61 @@ workflow:
     id: current_events_df
     task: persist_df 
     partial: 
+      columns: null
+      sanitize: false
       df: ${{ workflow.compute_current_killed_total.return }}
       filename: "current_events"
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: "csv"
 
-  - name: Persist previous events as csv
-    id: previous_events_df
+  # Year to date and historic events, both cut from the trend period events
+  - name: Year to date time range
+    id: ytd_time_range
+    task: year_to_date_time_range
+    partial:
+      time_range: ${{ workflow.trend_period.return }}
+
+  - name: Historic time range
+    id: historic_time_range
+    task: before_year_to_date_time_range
+    partial:
+      time_range: ${{ workflow.trend_period.return }}
+
+  - name: Filter trend period events to the year to date
+    id: ytd_events
+    task: filter_by_time_range
+    partial:
+      df: ${{ workflow.compute_trend_killed_total.return }}
+      time_range: ${{ workflow.ytd_time_range.return }}
+      time_column: "time"
+
+  - name: Filter trend period events to the earlier years
+    id: historic_events
+    task: filter_by_time_range
+    partial:
+      df: ${{ workflow.compute_trend_killed_total.return }}
+      time_range: ${{ workflow.historic_time_range.return }}
+      time_column: "time"
+
+  - name: Persist year to date events as csv
+    id: ytd_events_df
     task: persist_df 
     partial: 
-      df: ${{ workflow.compute_previous_killed_total.return }}
-      filename: "previous_events"
+      columns: null
+      sanitize: false
+      df: ${{ workflow.ytd_events.return }}
+      filename: "year_to_date_events"
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filetype: "csv"
+
+  - name: Persist historic events as csv
+    id: historic_events_df
+    task: persist_df 
+    partial: 
+      columns: null
+      sanitize: false
+      df: ${{ workflow.historic_events.return }}
+      filename: "historic_events"
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: "csv"
 
@@ -820,6 +861,8 @@ workflow:
     id: persist_overall_table 
     task: persist_df 
     partial: 
+      columns: null
+      sanitize: false
       df: ${{ workflow.overall_summary_table.return }}
       filename: "overall_predation_summary"
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
@@ -833,12 +876,21 @@ workflow:
       df: ${{ workflow.compute_current_killed_total.return }}
       groupers: ${{ workflow.groupers.return }}
 
-  - name: Split Previous Predation Events by Ranch
-    id: split_previous_by_ranch
+  - name: Split Year to Date Predation Events by Ranch
+    id: split_ytd_by_ranch
     task: split_groups
     partial:
-      df: ${{ workflow.compute_previous_killed_total.return }}
+      df: ${{ workflow.ytd_events.return }}
       groupers: ${{ workflow.groupers.return }}
+
+  - name: Extract Ranch Name from Year to Date Data
+    id: get_ytd_ranch_name
+    task: column_first_unique_value
+    partial:
+      column_name: Ranch
+    mapvalues:
+      argnames: df
+      argvalues: ${{ workflow.split_ytd_by_ranch.return }}
 
   - name: Predation Incidents Summary by Ranch
     id: predation_ranch_incidents
@@ -937,6 +989,8 @@ workflow:
     id: persist_ranch_table
     task: persist_df
     partial:
+      columns: null
+      sanitize: false
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filetype: "parquet"
     mapvalues:
@@ -964,7 +1018,7 @@ workflow:
 
   - name: Convert Claim Type Summary to Integer
     id: convert_claim_type_killed_int 
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.convert_columns_to_int 
+    task: convert_columns_to_int
     partial: 
       df: ${{ workflow.claim_type_killed_summary.return }}
       columns: ["Eselengei","Kimana","Mbirikani","Total"]
@@ -984,6 +1038,8 @@ workflow:
     id: persist_claim_type_killed
     task: persist_df
     partial:
+      columns: null
+      sanitize: false
       df: ${{ workflow.format_claim_type_killed.return }}
       filename: "livestock_killed_by_claim_type"
       filetype: "parquet"
@@ -1008,7 +1064,7 @@ workflow:
 
   - name: Convert Predator Summary to Integer
     id: convert_predator_killed_int
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.convert_columns_to_int 
+    task: convert_columns_to_int
     partial: 
       df: ${{ workflow.predator_killed_summary.return }}
       columns: ["Eselengei","Kimana","Mbirikani","Total"]
@@ -1028,6 +1084,8 @@ workflow:
     id: persist_predator_killed
     task: persist_df
     partial:
+      columns: null
+      sanitize: false
       df: ${{ workflow.format_predator_killed.return }}
       filename: "livestock_killed_by_predator_species"
       filetype: "parquet"
@@ -1036,7 +1094,7 @@ workflow:
   # Location of attack --livestock
   - name: Summarize Livestock Attacks by Location
     id: location_attack_table 
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.transformation.aggregate_by
+    task: aggregate_by
     partial: 
       df: ${{ workflow.compute_current_killed_total.return }}
       group_col: "Where were the livestock when the attack happened"
@@ -1050,7 +1108,7 @@ workflow:
 
   - name: Convert Location Summary to Integer
     id: convert_location_attack_int
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.convert_columns_to_int 
+    task: convert_columns_to_int
     partial: 
       df: ${{ workflow.location_attack_table.return }}
       columns: ["Count"]
@@ -1070,6 +1128,8 @@ workflow:
     id: persist_location_attack
     task: persist_df
     partial:
+      columns: null
+      sanitize: false
       df: ${{ workflow.format_location_attack.return }}
       filename: "livestock_attacks_by_location"
       filetype: "parquet"
@@ -1104,7 +1164,7 @@ workflow:
 
   - name: Count Predation Incidents by Predator
     id: predation_location_incidents 
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.transformation.aggregate_by
+    task: aggregate_by
     partial:
       df: ${{ workflow.compute_current_killed_total.return }}
       group_col: "Animal responsible"
@@ -1125,7 +1185,7 @@ workflow:
 
   - name: Merge Predation Location Table with Percentages
     id: merge_predation_pct
-    task: merge_two_dataframes
+    task: ecoscope.platform.tasks.transformation.merge_two_dataframes
     partial: 
       left: ${{ workflow.predation_location_incidents.return }}
       right: ${{ workflow.predation_summary_pct.return }}
@@ -1141,6 +1201,8 @@ workflow:
     id: persist_predation_sum_location
     task: persist_df
     partial:
+      columns: null
+      sanitize: false
       df:  ${{ workflow.merge_predation_pct.return }}
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filename: "predation_incidents_by_predator_and_location"
@@ -1159,7 +1221,7 @@ workflow:
 
   - name: Summarize Predation Incidents by Boma Type
     id: boma_pred_incidents
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.transformation.aggregate_by
+    task: aggregate_by
     partial: 
       df: ${{ workflow.filter_boma.return }}
       group_col: "Boma type"
@@ -1173,7 +1235,7 @@ workflow:
 
   - name: Convert Boma Summary to Integer
     id: convert_boma_sum_int
-    task: ecoscope_workflows_ext_mnc.tasks.transformation.convert_columns_to_int 
+    task: convert_columns_to_int
     partial: 
       df: ${{ workflow.boma_pred_incidents.return }}
       columns: ["Count"]
@@ -1193,6 +1255,8 @@ workflow:
     id: persist_boma_incidents
     task: persist_df
     partial:    
+      columns: null
+      sanitize: false
       df: ${{ workflow.format_boma_summary.return }}
       filename: "predation_incidents_by_boma_type"
       filetype: "parquet"
@@ -1200,89 +1264,89 @@ workflow:
 
   - name: Assign animal responsible colors
     id: animal_responsible_colors
-    task: map_column_value
+    task: map_values
     partial: 
       df: ${{ workflow.compute_current_killed_total.return }}
-      col: "Animal responsible"
-      new_col: "animal_responsible_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false   
-      mapping:
-        "Caracal": "#fd7f6f"
+      column_name: "Animal responsible"
+      output_column_name: "animal_responsible_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Caracal": "#bd7ebe"
         "Cheetah": "#7eb0d5"
         "Elephant": "#b2e061"
-        "Hyena": "#bd7ebe"
+        "Hyena": "#fd7f6f"
         "Jackal": "#ffb55a"
-        "Leopard": "#ffee65"
-        "Lion": "#beb9db"
+        "Leopard": "#beb9db"
+        "Lion": "#ffee65"
         "Unknown": "#cfcfc4"
         "Wild dog": "#4cc9b0"
    
   - name: Assign boma type colors
     id: boma_type_colors
-    task: map_column_value
+    task: map_values
     partial:
       df: ${{ workflow.animal_responsible_colors.return }}
-      col: "Boma type"
-      new_col: "boma_type_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false
-      mapping:
+      column_name: "Boma type"
+      output_column_name: "boma_type_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
         "Permanent": "#fd7f6f"
         "Temporary": "#7eb0d5"
 
   - name: Assign livestock location colors 
     id: livestock_location_colors
-    task: map_column_value
+    task: map_values
     partial:
       df: ${{ workflow.boma_type_colors.return }}
-      col: "Where were the livestock when the attack happened"
-      new_col: "livestock_attack_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false
-      mapping:
+      column_name: "Where were the livestock when the attack happened"
+      output_column_name: "livestock_attack_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
         "Inside Boma": "#fd7f6f"
         "More than 200m from Boma": "#7eb0d5"
         "Within 200m of Boma": "#b2e061"
       
   - name: Assign Color Scheme for Claim Types
     id: claim_colors
-    task: map_column_value
+    task: map_values
     partial:
       df: ${{ workflow.livestock_location_colors.return }}
-      col: "Type of claim"
-      new_col: "type_of_claim_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false
-      mapping:
+      column_name: "Type of claim"
+      output_column_name: "type_of_claim_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
         "Bad Boma": "#beb9db"
         "No Penalty": "#b2e061"
         "Lost in the Bush": "#7eb0d5"
   
   - name: Assign Color Scheme for Ranches
     id: ranch_colors
-    task: map_column_value
+    task: map_values
     partial:
       df: ${{ workflow.claim_colors.return }}
-      col: "Ranch"
-      new_col: "ranch_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false
-      mapping:
+      column_name: "Ranch"
+      output_column_name: "ranch_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
         "Eselengei": "#fd7f6f"
         "Kimana": "#7eb0d5"
         "Mbirikani": "#b2e061"
     
   - name: Assign Color Scheme for Livestock Species
     id: livestock_species_colors
-    task: map_column_value
+    task: map_values
     partial:
       df: ${{ workflow.ranch_colors.return }}
-      col: "Livestock species"
-      new_col: "livestock_species_colors"
-      default: "#f0f8ff"
-      keep_unmapped: false
-      mapping:
+      column_name: "Livestock species"
+      output_column_name: "livestock_species_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
         "Shoat": "#0000ff"
         "Cow": "#8b0000"
         "Donkey": "#ffff00"
@@ -1291,6 +1355,7 @@ workflow:
     id: add_rgba_columns 
     task: add_rgba_columns_from_hex
     partial: 
+      missing_hex: "#808080"
       df: ${{ workflow.livestock_species_colors.return }}
       columns: [
         "animal_responsible_colors",
@@ -1302,12 +1367,67 @@ workflow:
         
         ]
 
+  # Colours for the year to date trend charts (the same palettes as the report period)
+  - name: Assign livestock location colors to year to date events
+    id: ytd_location_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_events.return }}
+      column_name: "Where were the livestock when the attack happened"
+      output_column_name: "livestock_attack_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Inside Boma": "#fd7f6f"
+        "More than 200m from Boma": "#7eb0d5"
+        "Within 200m of Boma": "#b2e061"
+
+  - name: Assign claim type colors to year to date events
+    id: ytd_claim_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_location_colors.return }}
+      column_name: "Type of claim"
+      output_column_name: "type_of_claim_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Bad Boma": "#beb9db"
+        "No Penalty": "#b2e061"
+        "Lost in the Bush": "#7eb0d5"
+
+  - name: Assign ranch colors to year to date events
+    id: ytd_ranch_colors
+    task: map_values
+    partial:
+      df: ${{ workflow.ytd_claim_colors.return }}
+      column_name: "Ranch"
+      output_column_name: "ranch_colors"
+      replacement: "#f0f8ff"
+      missing_values: "replace"
+      value_map:
+        "Eselengei": "#fd7f6f"
+        "Kimana": "#7eb0d5"
+        "Mbirikani": "#b2e061"
+
+  - name: Add rgba columns from hex to year to date events
+    id: ytd_rgba_columns
+    task: add_rgba_columns_from_hex
+    partial:
+      missing_hex: "#808080"
+      df: ${{ workflow.ytd_ranch_colors.return }}
+      columns: [
+        "livestock_attack_colors",
+        "type_of_claim_colors",
+        "ranch_colors",
+        ]
+
   # Draw charts 
   - name: Draw total livestock killed pie chart 
     id: total_livestock_pie_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_pie_chart
+    task: draw_donut_chart
     partial:
-      donut_style: null
+      output_type: "html"
       widget_id: null
       dataframe: ${{ workflow.add_rgba_columns.return }}
       value_column: "total_animals_killed"
@@ -1319,6 +1439,7 @@ workflow:
         font_size: 10
         font_style: "normal"
         showlegend: true 
+      donut_style: null 
       
     
   - name: Persist total livestock killed pie chart
@@ -1332,9 +1453,9 @@ workflow:
 
   - name: Draw compensation value by predator pie chart 
     id: compensation_pred_pie_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_pie_chart
+    task: draw_donut_chart
     partial:
-      donut_style: null
+      output_type: "html"
       widget_id: null
       dataframe: ${{ workflow.add_rgba_columns.return }}
       value_column: "Compensation value to owner"
@@ -1346,6 +1467,7 @@ workflow:
         font_size: 10
         font_style: "normal"
         showlegend: true
+      donut_style: null 
 
   - name: Persist compensation by predator pie chart
     id: persist_compensation_pred_pie
@@ -1358,9 +1480,9 @@ workflow:
   
   - name: Draw compensation value by ranch pie chart 
     id: compensation_ranch_pie_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_pie_chart
+    task: draw_donut_chart
     partial:
-      donut_style: null
+      output_type: "html"
       widget_id: null
       dataframe: ${{ workflow.add_rgba_columns.return }}
       value_column: "Compensation value to owner"
@@ -1372,6 +1494,7 @@ workflow:
         font_size: 10
         font_style: "normal"
         showlegend: true
+      donut_style: null 
   
   - name: Persist compensation by ranch pie chart
     id: persist_compensation_ranch_pie
@@ -1384,8 +1507,9 @@ workflow:
   
   - name: Draw total animals killed by claim type stacked bar chart 
     id: killed_claim_stacked_bar
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_bar_chart
+    task: draw_bar_chart_by_mode
     partial: 
+      output_type: "html"
       dataframe: ${{ workflow.add_rgba_columns.return }}
       category: "Ranch"
       mode: stacked
@@ -1427,8 +1551,9 @@ workflow:
 
   - name: Draw total number of claims by ranch stacked bar chart 
     id: claims_ranch_stacked_bar
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_bar_chart
+    task: draw_bar_chart_by_mode
     partial:
+      output_type: "html"
       dataframe: ${{ workflow.add_rgba_columns.return }}
       category: "Ranch"
       mode: stacked
@@ -1470,8 +1595,9 @@ workflow:
   
   - name: Draw total animals killed by predator species 100% stacked bar chart
     id: killed_predator_stacked_bar
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_bar_chart
+    task: draw_bar_chart_by_mode
     partial:
+      output_type: "html"
       dataframe: ${{ workflow.add_rgba_columns.return }}
       category: "Ranch"
       mode: percent_stacked
@@ -1523,9 +1649,9 @@ workflow:
       
   - name: Draw location of livestock attack pie chart 
     id: location_attack_pie_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_pie_chart
+    task: draw_donut_chart
     partial:
-      donut_style: null
+      output_type: "html"
       widget_id: null
       dataframe: ${{ workflow.add_rgba_columns.return }}
       value_column: "Where were the livestock when the attack happened" #"Total Incidents"
@@ -1537,6 +1663,7 @@ workflow:
         font_size: 10
         font_style: "normal"
         showlegend: true
+      donut_style: null 
   
   - name: Persist location of livestock attack pie chart
     id: persist_location_attack_pie
@@ -1550,9 +1677,9 @@ workflow:
   # Boma  boma_pred_incidents
   - name: Draw type of bomas targeted in livestock attacks pie chart 
     id: boma_type_pie_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_pie_chart
+    task: draw_donut_chart
     partial:
-      donut_style: null
+      output_type: "html"
       widget_id: null
       dataframe: ${{ workflow.filter_boma_events.return }}
       value_column: "Boma type"
@@ -1564,6 +1691,7 @@ workflow:
         font_size: 10
         font_style: "normal"
         showlegend: true
+      donut_style: null 
   
   - name: Persist type of bomas targeted in livestock attacks pie chart
     id: persist_boma_type_pie_chart
@@ -1576,8 +1704,9 @@ workflow:
 
   - name: Draw time of attack bar chart 
     id: time_of_attack_bar_chart 
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_bar_chart
+    task: draw_bar_chart_by_mode
     partial:
+      output_type: "html"
       dataframe: ${{ workflow.add_rgba_columns.return }}
       category: "Time of attack"
       mode: grouped
@@ -1635,13 +1764,14 @@ workflow:
     id: time_frequency
     task: select_time_frequency 
 
-  # Time series charts 
+  # Time series charts: always the year to date, whatever the report period
   - name: Draw multi-line chart of total animals killed by ranch 
     id: ranch_killed_multiline_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_grouped_line_time_series_chart
+    task: draw_time_series_line_chart
     partial: 
+      output_type: "html"
       widget_id: null 
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Ranch"
@@ -1680,10 +1810,11 @@ workflow:
 
   - name:  Draw multi-line chart of total animals killed by location of attack
     id: location_killed_multiline_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_grouped_line_time_series_chart
+    task: draw_time_series_line_chart
     partial: 
+      output_type: "html"
       widget_id: null 
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Where were the livestock when the attack happened"
@@ -1722,10 +1853,11 @@ workflow:
 
   - name: Draw multi-line chart of incidents by type of claim 
     id: claim_type_multiline_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_grouped_line_time_series_chart
+    task: draw_time_series_line_chart
     partial: 
+      output_type: "html"
       widget_id: null
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "id"
       group_column: "Type of claim"
@@ -1764,9 +1896,10 @@ workflow:
         
   - name: Draw multi-bar time series chart of animals killed by predator species 
     id: predator_killed_multibar_chart
-    task: ecoscope_workflows_ext_wwf_virunga.tasks.plot.draw_faceted_bar_time_series_chart
+    task: draw_faceted_bar_time_series_chart
     partial: 
-      dataframe: ${{ workflow.add_rgba_columns.return }}
+      output_type: "html"
+      dataframe: ${{ workflow.ytd_rgba_columns.return }}
       x_axis: "time"
       y_axis: "total_animals_killed"
       group_column: "Animal responsible"
@@ -1819,18 +1952,20 @@ workflow:
         wait_for_timeout: 10
         max_concurrent_pages: 1
 
-  - name: Group current ranch level groupers and previous ranch level groupers 
-    id: group_ranch_level_groupers 
-    task: groupbykey
-    partial: 
-      iterables:
-        - ${{ workflow.split_by_ranch.return }} # current dataframe
-        - ${{ workflow.split_previous_by_ranch.return }} # previous dataframe
-      
+  # Per ranch: this year to date against the same months of every earlier year.
+  # Runs with no earlier data too, showing this year only.
   - name: Generate historical stats table 
     id: hist_curr_prev_table 
     task: generate_grouped_historical_stats_table
+    skipif:
+      conditions:
+        - any_dependency_skipped
     partial: 
+      previous_df: ${{ workflow.historic_events.return }}
+      historic_match_column: "Ranch"
+      current_time_range: ${{ workflow.ytd_time_range.return }}
+      historic_time_range: ${{ workflow.historic_time_range.return }}
+      include_historic_years: false
       time_column: time 
       target_column: total_animals_killed 
       group_column: "Animal responsible"
@@ -1839,10 +1974,8 @@ workflow:
       agg_function: "sum"
       band_level: 0.95 
     mapvalues: 
-      argnames: 
-        - current_df 
-        - previous_df 
-      argvalues: ${{ workflow.group_ranch_level_groupers.return }}
+      argnames: current_df
+      argvalues: ${{ workflow.split_ytd_by_ranch.return }}
       
   - name: Draw historic time series chart
     id: draw_ranch_level_historic_chart
@@ -1889,7 +2022,7 @@ workflow:
     task: groupbykey
     partial:
       iterables:
-        - ${{ workflow.get_ranch_name.return }}
+        - ${{ workflow.get_ytd_ranch_name.return }}
         - ${{ workflow.draw_ranch_level_historic_chart.return }}
 
   - name: Persist historic time series chart
@@ -1926,7 +2059,7 @@ workflow:
     tasks:
       - name: null
         id: zoom_to_envelope
-        task: ecoscope_workflows_ext_ste.tasks.spatial_operations.envelope_gdf
+        task: envelope_gdf
         partial:
           gdf: ${{ workflow.add_rgba_columns.return }}
           expansion_factor: 1.10
@@ -2005,6 +2138,71 @@ workflow:
         wait_for_timeout: 40000
         max_concurrent_pages: 1
 
+  # Livestock predation map by predator: the same events, coloured by the animal responsible
+  - name: Generate predation event by predator scatterplot layer
+    id: generate_predator_layer
+    task: ecoscope.platform.tasks.results.create_scatterplot_layer
+    partial:
+      tooltip_columns: null
+      data_url: null
+      layer_style:
+        get_fill_color: animal_responsible_colors_rgba
+        get_line_color: animal_responsible_colors_rgba
+        get_radius: 4
+        opacity: 0.75
+        stroked: true
+      legend:
+        title: "Predator species"
+        label_column: "Animal responsible"
+        color_column: "animal_responsible_colors_rgba"
+        sort: ascending
+        label_suffix: null
+      geodataframe: ${{ workflow.add_rgba_columns.return }}
+
+  - name: Overlay Predation Events by Predator on Amboseli Map
+    id: combine_ambo_predator_layers
+    task: ecoscope_workflows_ext_ste.tasks.spatial_operations.combine_deckgl_map_layers
+    partial:
+      static_layers:
+        - ${{ workflow.create_land_layer.return }}
+        - ${{ workflow.create_bound_layer.return }}
+        - ${{ workflow.create_fence_layer.return }}
+      grouped_layers:
+        - ${{ workflow.generate_predator_layer.return }}
+
+  - name: Draw predation event by predator map
+    id: draw_predator_map
+    task: ecoscope_workflows_ext_big_life.tasks.results.draw_map
+    partial:
+      tile_layers: ${{ workflow.configure_base_maps.return }}
+      static: false
+      title: null
+      max_zoom: 10
+      legend_style:
+        placement: "bottom-right"
+      geo_layers: ${{ workflow.combine_ambo_predator_layers.return }}
+      view_state: ${{ workflow.gdf_image_extent.return }}
+
+  - name: Persist predation event by predator map
+    id: persist_predator_map
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      text: ${{ workflow.draw_predator_map.return }}
+      filename: livestock_predation_by_predator_map.html
+
+  - name: Convert predation event by predator map to png
+    id: convert_predator_map_png
+    task: html_to_png
+    partial:
+      output_dir: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      html_path: ${{ workflow.persist_predator_map.return }}
+      config:
+        full_page: false
+        device_scale_factor: 2.0
+        wait_for_timeout: 40000
+        max_concurrent_pages: 1
+
   # Overall density map
   - name: Create overall density map meshgrid 
     id: overall_meshgrid 
@@ -2048,6 +2246,7 @@ workflow:
     id: density_bins
     task: apply_classification 
     partial: 
+      no_data_label: null
       input_column_name: density
       output_column_name: density_bins
       df: ${{ workflow.sort_density_grid.return }}
@@ -2062,6 +2261,8 @@ workflow:
     id: apply_density_colormap
     task: apply_color_map
     partial: 
+      no_data_value: null
+      no_data_color: null
       df: ${{ workflow.density_bins.return }}
       input_column_name: density_bins 
       output_column_name: density_bins_colors
@@ -2184,6 +2385,7 @@ workflow:
     id: density_boma_bins
     task: apply_classification 
     partial: 
+      no_data_label: null
       input_column_name: density
       output_column_name: density_bins
       df: ${{ workflow.sort_boma_density_grid.return }}
@@ -2198,6 +2400,8 @@ workflow:
     id: apply_density_boma_colormap
     task: apply_color_map
     partial: 
+      no_data_value: null
+      no_data_color: null
       df: ${{ workflow.density_boma_bins.return }}
       input_column_name: density_bins 
       output_column_name: density_bins_colors
@@ -2454,6 +2658,16 @@ workflow:
     partial:
       title: "Livestock Predation Events Map"
       data: ${{ workflow.persist_livestock_map.return }}
+
+  - name: Create predation events by predator map widget
+    id: widget_predator_map
+    task: create_map_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: "Livestock Predation Events by Predator"
+      data: ${{ workflow.persist_predator_map.return }}
 
   - name: Create predation incident density map widget
     id: widget_density_map
@@ -2743,6 +2957,7 @@ workflow:
         - ${{ workflow.convert_pred_killed_multibar_png.return }}
         - ${{ workflow.convert_ranch_historic_chart_png.return }}
         - ${{ workflow.convert_livestock_map_png.return }}
+        - ${{ workflow.convert_predator_map_png.return }}
         - ${{ workflow.convert_density_map_png.return }}
         - ${{ workflow.convert_density_boma_map_png.return }}
         - ${{ workflow.convert_chart_html_png.return }}
@@ -2777,6 +2992,7 @@ workflow:
         - ${{ workflow.widget_loc_killed_multiline.return }}
         - ${{ workflow.widget_claim_type_multiline.return }}
         - ${{ workflow.widget_livestock_map.return }}
+        - ${{ workflow.widget_predator_map.return }}
         - ${{ workflow.widget_density_map.return }}
         - ${{ workflow.widget_boma_density_map.return }}
         - ${{ workflow.widget_overall_summary_table.return }}
